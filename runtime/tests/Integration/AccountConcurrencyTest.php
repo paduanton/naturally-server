@@ -17,14 +17,15 @@ final class AccountConcurrencyTest extends DatabaseTestCase
 {
     protected const ?string SCHEMA_MODULE = 'Identity';
 
-    private function race(User $user, #[\SensitiveParameter] array $inputs, array $expected = ["WAITING\nACCEPTED", "WAITING\nREJECTED"]): void
+    /** @param list<int> $userIds */
+    private function race(array $userIds, #[\SensitiveParameter] array $inputs, array $expected = ["WAITING\nACCEPTED", "WAITING\nREJECTED"]): void
     {
         $db = $this->database->connection();
         $workers = [];
 
         try {
             $db->beginTransaction();
-            $db->table('users')->where('id', $user->id)->lockForUpdate()->first();
+            $db->table('users')->whereIn('id', $userIds)->orderBy('id')->lockForUpdate()->get(['id']);
 
             foreach ($inputs as $input) {
                 $worker = new Process(
@@ -72,7 +73,7 @@ final class AccountConcurrencyTest extends DatabaseTestCase
         $user->delete();
         $token = $this->app->make(\App\Modules\Identity\Infrastructure\RestorationTokenRepository::class)->create($user);
         $passwords = [bin2hex(random_bytes(24)), bin2hex(random_bytes(24))];
-        $this->race($user, array_map(static fn ($password) => ['action' => 'restore', 'email' => $user->email, 'token' => $token, 'password' => $password], $passwords));
+        $this->race([$user->id], array_map(static fn ($password) => ['action' => 'restore', 'email' => $user->email, 'token' => $token, 'password' => $password], $passwords));
         $restored = User::findOrFail($user->id);
         self::assertCount(1, array_filter($passwords, fn ($password) => $this->app->make('hash')->check($password, $restored->password)));
         self::assertSame(0, $this->database->connection()->table('account_restoration_tokens')->count());
@@ -87,7 +88,7 @@ final class AccountConcurrencyTest extends DatabaseTestCase
         $session->save();
         $next = 'race@example.test';
         $common = ['actor' => $user->id, 'session' => $session->getId()];
-        $this->race($user, [['action' => 'email', 'email' => $next] + $common, ['action' => 'delete'] + $common]);
+        $this->race([$user->id], [['action' => 'email', 'email' => $next] + $common, ['action' => 'delete'] + $common]);
         $result = User::withTrashed()->findOrFail($user->id);
         self::assertNotSame($result->trashed(), $result->email === $next);
         self::assertSame(0, $this->database->connection()->table('sessions')->where('user_id', $user->id)->count());
@@ -106,7 +107,7 @@ final class AccountConcurrencyTest extends DatabaseTestCase
             ['id' => $foreign, 'user_id' => $other->id, 'payload' => '', 'last_activity' => time()],
         ]);
         $input = ['action' => 'session-revoke', 'actor' => $user->id, 'session' => $session->getId(), 'reference' => \App\Modules\Identity\Infrastructure\Persistence\SessionReferenceEncoder::encode($user->id, $target)];
-        $this->race($user, [$input, $input], ["WAITING\nACCEPTED", "WAITING\nACCEPTED"]);
+        $this->race([$user->id], [$input, $input], ["WAITING\nACCEPTED", "WAITING\nACCEPTED"]);
         self::assertNull($db->table('sessions')->find($target));
         self::assertNotNull($db->table('sessions')->find($session->getId()));
         self::assertNotNull($db->table('sessions')->find($foreign));
@@ -122,7 +123,7 @@ final class AccountConcurrencyTest extends DatabaseTestCase
         $first = SocialAccount::factory()->forUser($user->id)->forProvider(SocialProvider::Google)->create();
         $second = SocialAccount::factory()->forUser($user->id)->forProvider(SocialProvider::Facebook)->create();
         $input = ['action' => 'social-remove', 'actor' => $user->id, 'session' => $session->getId()];
-        $this->race($user, [
+        $this->race([$user->id], [
             $input + ['account' => $first->id],
             $input + ['account' => $second->id],
         ]);
@@ -130,5 +131,38 @@ final class AccountConcurrencyTest extends DatabaseTestCase
         $db = $this->database->connection();
         self::assertSame(1, $db->table('social_accounts')->where('user_id', $user->id)->count());
         self::assertNotNull($db->table('sessions')->find($session->getId()));
+    }
+
+    public function testOverlappingSocialLinksOwnOneIdentity(): void
+    {
+        $users = User::factory()->count(2)->create();
+        $db = $this->database->connection();
+        $subject = bin2hex(random_bytes(16));
+        $inputs = [];
+        $otherSessions = [];
+        foreach ($users as $user) {
+            $current = bin2hex(random_bytes(20));
+            $other = bin2hex(random_bytes(20));
+            $session = ['user_id' => $user->id, 'payload' => '', 'last_activity' => time()];
+            $db->table('sessions')->insert([['id' => $current] + $session, ['id' => $other] + $session]);
+            $inputs[] = [
+                'action' => 'social-link',
+                'actor' => $user->id,
+                'session' => $current,
+                'subject' => $subject,
+            ];
+            $otherSessions[$user->id] = $other;
+        }
+
+        $this->race($users->modelKeys(), $inputs);
+
+        $links = $db->table('social_accounts')->where('provider', 'google')->where('provider_user_id', $subject)->get();
+        self::assertCount(1, $links);
+        $winner = $links->first()->user_id;
+        self::assertContains($winner, $users->modelKeys());
+        foreach ($inputs as $input) {
+            self::assertNotNull($db->table('sessions')->find($input['session']));
+            self::assertSame($input['actor'] !== $winner, $db->table('sessions')->find($otherSessions[$input['actor']]) !== null);
+        }
     }
 }

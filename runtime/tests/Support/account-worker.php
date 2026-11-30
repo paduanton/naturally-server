@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use App\Modules\Identity\Application as Cases;
+use App\Modules\Identity\Domain\SocialIdentity;
+use App\Modules\Identity\Domain\SocialIdentityConflict;
+use App\Modules\Identity\Domain\SocialProvider;
 use App\Shared\Infrastructure\RuntimeApplicationFactory;
 use Illuminate\Contracts\Console\Kernel;
 
@@ -51,11 +54,15 @@ try {
             new Cases\SessionActor($input['actor'], $input['session']),
             $input['account'],
         ),
+        'social-link' => $app->make(Cases\LinkSocialAccount::class)->handle(
+            new Cases\SessionActor($input['actor'], $input['session']),
+            SocialIdentity::fromProvider(SocialProvider::Google, $input['subject'], null, false),
+        ),
         default => throw new RuntimeException(),
     };
 
     echo "ACCEPTED\n";
-} catch (Cases\RestorationDenied|Cases\InactiveSession|Cases\SocialAccountRemovalConflict) {
+} catch (Cases\RestorationDenied|Cases\InactiveSession|Cases\SocialAccountRemovalConflict|SocialIdentityConflict) {
     echo "REJECTED\n";
 } catch (Throwable) {
     fwrite(STDERR, "Account worker failed.\n");
