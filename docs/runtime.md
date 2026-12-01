@@ -15,7 +15,8 @@ nunca segredos; não criar um arquivo `.env` para fornecê-los.
 | `NATURALLY_SECRET_DIRECTORY` | Diretório com `app_key` e `db_password` | Leitura |
 | `NATURALLY_RUNTIME_DIRECTORY` | Diretório externo para manifests e arquivos temporários | Leitura/escrita |
 
-O JSON contém somente `environment`, `debug`, `url`, `database`, `redis` e `mail`.
+O JSON exige `environment`, `debug`, `url`, `database`, `redis` e `mail`. Também aceita
+o campo opcional `oauth`.
 Ambientes aceitos: `local`, `testing` e `production`. `debug` é booleano; em produção
 deve ser falso e a URL deve usar HTTPS. `database` contém `host`, `port`, `name` e `user`;
 `redis` e `mail` contêm `host` e `port`. Portas são inteiros entre 1 e 65535. Hosts não
@@ -30,6 +31,18 @@ Mantenha o código e as fontes de configuração somente leitura. O diretório d
 deve estar fora da árvore pública, ser acessível ao usuário da aplicação e ter acesso
 restrito. A aplicação cria seus subdiretórios com permissão 0700. Manifests de serviços
 e pacotes ficam nele; não contêm a configuração com credenciais.
+
+## Credenciais opcionais de OAuth
+
+`oauth` aceita entradas para `google`, `facebook` e `x`. Cada entrada contém somente
+`client_id`, um identificador público de até 1024 bytes. Os provedores ausentes ficam
+desabilitados. O setup local funciona com todos os provedores desabilitados.
+
+Configurar um provedor exige uma URL HTTPS e o arquivo correspondente em
+`NATURALLY_SECRET_DIRECTORY`: `oauth_google_client_secret`, `oauth_facebook_client_secret`
+ou `oauth_x_client_secret`. Monte apenas os arquivos necessários, como somente leitura
+e com acesso restrito à identidade da aplicação. Segredo ausente, ilegível ou inválido
+impede o startup. Aplique mudanças de configuração e credenciais por reinício ou rollout.
 
 ## Comportamento e diagnósticos
 

@@ -18,6 +18,7 @@ final readonly class RuntimeConfiguration
      * @param array{host: string, port: int, name: string, user: string} $database
      * @param array{host: string, port: int} $redis
      * @param array{host: string, port: int} $mail
+     * @param array<string, array{client_id: string, client_secret: string}> $oauthClients
      */
     private function __construct(
         public string $environment,
@@ -28,6 +29,7 @@ final readonly class RuntimeConfiguration
         public array $mail,
         #[SensitiveParameter] private string $applicationKey,
         #[SensitiveParameter] private string $databasePassword,
+        #[SensitiveParameter] private array $oauthClients,
     ) {}
 
     public static function load(string $publicPath, string $secretDirectory): self
@@ -51,6 +53,15 @@ final readonly class RuntimeConfiguration
             throw new RuntimeException('Application key is invalid.');
         }
 
+        $databasePassword = self::readSecret($secretDirectory.'/db_password');
+        $oauthClients = [];
+        foreach ($data['oauth'] ?? [] as $provider => $client) {
+            $oauthClients[$provider] = [
+                'client_id' => $client['client_id'],
+                'client_secret' => self::readSecret($secretDirectory.'/oauth_'.$provider.'_client_secret'),
+            ];
+        }
+
         return new self(
             $data['environment'],
             $data['debug'],
@@ -59,7 +70,8 @@ final readonly class RuntimeConfiguration
             $data['redis'],
             $data['mail'],
             $key,
-            self::readSecret($secretDirectory.'/db_password'),
+            $databasePassword,
+            $oauthClients,
         );
     }
 
@@ -71,6 +83,12 @@ final readonly class RuntimeConfiguration
     public function databasePassword(): string
     {
         return $this->databasePassword;
+    }
+
+    /** @return array{client_id: string, client_secret: string}|null */
+    public function oauthClient(string $provider): ?array
+    {
+        return $this->oauthClients[$provider] ?? null;
     }
 
     /** @return array<string, mixed> */
@@ -85,6 +103,7 @@ final readonly class RuntimeConfiguration
             'mail' => $this->mail,
             'applicationKey' => '[REDACTED]',
             'databasePassword' => '[REDACTED]',
+            'oauthClients' => '[REDACTED]',
         ];
     }
 
@@ -96,7 +115,12 @@ final readonly class RuntimeConfiguration
 
     private static function validate(#[SensitiveParameter] mixed $data): void
     {
-        self::requireFields($data, ['environment', 'debug', 'url', 'database', 'redis', 'mail']);
+        $fields = ['environment', 'debug', 'url', 'database', 'redis', 'mail'];
+        $hasOAuth = is_array($data) && array_key_exists('oauth', $data);
+        if ($hasOAuth) {
+            $fields[] = 'oauth';
+        }
+        self::requireFields($data, $fields);
 
         if (!in_array($data['environment'], ['local', 'testing', 'production'], true)
             || !is_bool($data['debug'])) {
@@ -111,6 +135,27 @@ final readonly class RuntimeConfiguration
 
         foreach (['database', 'redis', 'mail'] as $service) {
             self::validateService($data[$service], $service === 'database');
+        }
+        if ($hasOAuth) {
+            self::validateOAuth($data['oauth'], $scheme);
+        }
+    }
+
+    private static function validateOAuth(#[SensitiveParameter] mixed $settings, string $scheme): void
+    {
+        if (!is_array($settings) || array_diff(array_keys($settings), ['google', 'facebook', 'x']) !== []) {
+            throw new RuntimeException('OAuth configuration is invalid.');
+        }
+        if ($settings !== [] && $scheme !== 'https') {
+            throw new RuntimeException('OAuth requires HTTPS.');
+        }
+
+        foreach ($settings as $client) {
+            self::requireFields($client, ['client_id']);
+            self::validateText($client['client_id']);
+            if (strlen($client['client_id']) > 1024) {
+                throw new RuntimeException('OAuth configuration is invalid.');
+            }
         }
     }
 

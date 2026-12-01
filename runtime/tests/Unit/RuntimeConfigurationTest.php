@@ -61,6 +61,135 @@ final class RuntimeConfigurationTest extends TestCase
         self::assertTrue(hash_equals($this->password, $config->databasePassword()));
     }
 
+    public function test_oauth_providers_are_disabled_when_omitted_or_empty(): void
+    {
+        $default = $this->load();
+        $data = $this->settings();
+        $data['url'] = 'http://localhost:8080';
+        $data['oauth'] = (object) [];
+        $this->writeSettings($data);
+        $empty = $this->load();
+
+        foreach (['google', 'facebook', 'x'] as $provider) {
+            self::assertNull($default->oauthClient($provider));
+            self::assertNull($empty->oauthClient($provider));
+        }
+    }
+
+    public function test_loads_only_enabled_oauth_clients_from_mounted_files(): void
+    {
+        $googleSecret = bin2hex(random_bytes(24));
+        $facebookSecret = bin2hex(random_bytes(24));
+        $this->change(['oauth'], [
+            'google' => ['client_id' => 'public-google-id'],
+            'facebook' => ['client_id' => str_repeat('f', 1024)],
+        ]);
+        $this->write('oauth_google_client_secret', $googleSecret."\r\n");
+        $this->write('oauth_facebook_client_secret', $facebookSecret);
+        $this->write('oauth_x_client_secret', '');
+
+        $config = $this->load();
+        $google = $config->oauthClient('google');
+        $facebook = $config->oauthClient('facebook');
+        self::assertNotNull($google);
+        self::assertNotNull($facebook);
+        self::assertSame('public-google-id', $google['client_id']);
+        self::assertTrue(hash_equals($googleSecret, $google['client_secret']));
+        self::assertSame(str_repeat('f', 1024), $facebook['client_id']);
+        self::assertTrue(hash_equals($facebookSecret, $facebook['client_secret']));
+        self::assertNull($config->oauthClient('x'));
+    }
+
+    public function test_oauth_secrets_are_redacted_and_reload_only_on_a_new_load(): void
+    {
+        $original = bin2hex(random_bytes(24));
+        $rotated = bin2hex(random_bytes(24));
+        $this->change(['oauth'], ['x' => ['client_id' => 'public-x-id']]);
+        $this->write('oauth_x_client_secret', $original);
+        $before = $this->load();
+        $this->write('oauth_x_client_secret', $rotated);
+        $after = $this->load();
+
+        self::assertTrue(hash_equals($original, $before->oauthClient('x')['client_secret']));
+        self::assertTrue(hash_equals($rotated, $after->oauthClient('x')['client_secret']));
+        ob_start();
+        var_dump($after);
+        $dump = ob_get_clean();
+        foreach ([$dump, print_r($after, true), json_encode($after, JSON_THROW_ON_ERROR)] as $view) {
+            self::assertFalse(str_contains($view, $rotated));
+        }
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessageIs('Runtime configuration cannot be serialized.');
+        serialize($after);
+    }
+
+    #[DataProvider('invalidOAuthSettings')]
+    public function test_rejects_invalid_oauth_settings(mixed $oauth, string $message): void
+    {
+        $this->change(['oauth'], $oauth);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageIs($message);
+        $this->load();
+    }
+
+    public static function invalidOAuthSettings(): iterable
+    {
+        yield 'null' => [null, 'OAuth configuration is invalid.'];
+        yield 'scalar' => ['google', 'OAuth configuration is invalid.'];
+        yield 'unknown provider' => [['unknown' => ['client_id' => 'public-id']], 'OAuth configuration is invalid.'];
+        yield 'provider list' => [[['client_id' => 'public-id']], 'OAuth configuration is invalid.'];
+        yield 'provider scalar' => [['google' => 'public-id'], 'Runtime configuration fields are invalid.'];
+        yield 'missing client ID' => [['x' => []], 'Runtime configuration fields are invalid.'];
+        yield 'ID wrong type' => [['x' => ['client_id' => 17]], 'Service configuration is invalid.'];
+        yield 'ID empty' => [['x' => ['client_id' => '']], 'Service configuration is invalid.'];
+        yield 'ID whitespace' => [['x' => ['client_id' => ' id ']], 'Service configuration is invalid.'];
+        yield 'ID control' => [['x' => ['client_id' => "bad\nid"]], 'Service configuration is invalid.'];
+        yield 'ID oversized' => [['x' => ['client_id' => str_repeat('a', 1025)]], 'OAuth configuration is invalid.'];
+    }
+
+    public function test_enabled_oauth_requires_https(): void
+    {
+        $data = $this->settings();
+        $data['url'] = 'http://localhost:8080';
+        $data['oauth'] = ['google' => ['client_id' => 'public-id']];
+        $this->writeSettings($data);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageIs('OAuth requires HTTPS.');
+        $this->load();
+    }
+
+    #[DataProvider('invalidOAuthFiles')]
+    public function test_enabled_oauth_requires_a_readable_valid_mounted_secret(string $mode, string $message): void
+    {
+        $this->change(['oauth'], ['x' => ['client_id' => 'public-id']]);
+        $file = 'oauth_x_client_secret';
+        if ($mode !== 'missing') {
+            $this->write($file, match ($mode) {
+                'unreadable' => $this->password,
+                'blank' => " \t\n",
+                'multiline' => $this->password."\n".$this->password,
+                'oversized' => str_repeat('v', 4097),
+            });
+            if ($mode === 'unreadable') {
+                chmod($this->directory.'/'.$file, 0000);
+            }
+        }
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageIs($message);
+        $this->load();
+    }
+
+    public static function invalidOAuthFiles(): iterable
+    {
+        foreach (['missing', 'unreadable', 'oversized'] as $mode) {
+            yield $mode => [$mode, 'Required runtime secret is unavailable.'];
+        }
+        foreach (['blank', 'multiline'] as $mode) {
+            yield $mode => [$mode, 'Required runtime secret is invalid.'];
+        }
+    }
+
     #[DataProvider('validEnvironments')]
     public function test_loads_allowed_environments(string $environment, bool $debug, string $url): void
     {
@@ -405,9 +534,10 @@ final class RuntimeConfigurationTest extends TestCase
         serialize($this->load());
     }
 
-    public function test_errors_and_traces_do_not_disclose_rejected_json_values(): void
+    #[DataProvider('embeddedSecretPaths')]
+    public function test_errors_and_traces_do_not_disclose_rejected_json_values(array $path): void
     {
-        $this->change(['database', 'password'], $this->password);
+        $this->change($path, $this->password);
         $previous = ini_set('zend.exception_ignore_args', '0');
 
         try {
@@ -423,6 +553,12 @@ final class RuntimeConfigurationTest extends TestCase
         } finally {
             ini_set('zend.exception_ignore_args', $previous);
         }
+    }
+
+    public static function embeddedSecretPaths(): iterable
+    {
+        yield 'database' => [['database', 'password']];
+        yield 'OAuth' => [['oauth', 'google', 'client_secret']];
     }
 
     private function load(): RuntimeConfiguration
