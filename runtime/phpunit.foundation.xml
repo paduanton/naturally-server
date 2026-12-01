@@ -14,6 +14,7 @@
     <testsuites>
         <testsuite name="Runtime">
             <file>tests/Unit/RuntimeConfigurationTest.php</file>
+            <file>tests/Integration/SocialiteProviderTest.php</file>
             <file>tests/Unit/PhoneNumberTest.php</file>
             <file>tests/Unit/MobilePhoneValidationTest.php</file>
             <file>tests/Unit/PhoneNumberCastTest.php</file>

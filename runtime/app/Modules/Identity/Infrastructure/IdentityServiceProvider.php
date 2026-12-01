@@ -4,12 +4,22 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Infrastructure;
 
+use App\Modules\Identity\Application\OAuthProvider;
+use App\Shared\Infrastructure\RuntimeConfiguration;
+use GuzzleHttp\Client;
 use Illuminate\Support\ServiceProvider;
 
 final class IdentityServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(OAuthProvider::class, static fn ($app) => new SocialiteOAuthProvider(
+            $app->make(RuntimeConfiguration::class),
+            new Client([
+                'verify' => true, 'allow_redirects' => false, 'http_errors' => true,
+                'timeout' => 10, 'connect_timeout' => 3,
+            ]),
+        ));
         $this->app->bind(\App\Modules\Identity\Application\OAuthStateStore::class, RedisOAuthStateStore::class);
         $this->app->bind(\App\Modules\Identity\Application\SocialLinkStore::class, \App\Modules\Identity\Infrastructure\Persistence\MysqlSocialLinkStore::class);
         $this->app->bind(\App\Modules\Identity\Application\SocialAccountStore::class, \App\Modules\Identity\Infrastructure\Persistence\MysqlSocialAccountStore::class);
