@@ -6,8 +6,11 @@ namespace App\Modules\Identity\Application;
 
 final readonly class OAuthContext
 {
-    public function __construct(#[\SensitiveParameter] private string $sessionId, public ?int $actorId)
-    {
+    public function __construct(
+        #[\SensitiveParameter] private string $sessionId,
+        public ?int $actorId,
+        public ?int $confirmedAt = null,
+    ) {
         if ($sessionId === '' || strlen($sessionId) > 255 || ($actorId !== null && $actorId < 1)) {
             throw new \InvalidArgumentException('Invalid OAuth context.');
         }

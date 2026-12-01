@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Infrastructure;
 
+use App\Modules\Identity\Application\OAuthClock;
+use App\Modules\Identity\Application\OAuthFlowPolicy;
 use App\Modules\Identity\Application\OAuthProvider;
+use App\Modules\Identity\Application\SocialAuthenticationStore;
+use App\Modules\Identity\Infrastructure\Persistence\MysqlSocialAuthenticationStore;
 use App\Shared\Infrastructure\RuntimeConfiguration;
 use GuzzleHttp\Client;
 use Illuminate\Support\ServiceProvider;
@@ -13,6 +17,13 @@ final class IdentityServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(OAuthClock::class, FrameworkOAuthClock::class);
+        $this->app->bind(SocialAuthenticationStore::class, MysqlSocialAuthenticationStore::class);
+        $this->app->bind(OAuthFlowPolicy::class, static fn ($app) => new OAuthFlowPolicy(
+            $app->make(SocialAuthenticationStore::class),
+            $app->make(OAuthClock::class),
+            $app->make('config')->get('auth.password_timeout'),
+        ));
         $this->app->bind(OAuthProvider::class, static fn ($app) => new SocialiteOAuthProvider(
             $app->make(RuntimeConfiguration::class),
             new Client([
