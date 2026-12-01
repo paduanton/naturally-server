@@ -49,7 +49,7 @@ jobs:
       - name: Measure runtime architecture and real service tests together
         # All source files stay included. Child-process coverage is not aggregated;
         # this job does not certify legacy coverage or functional module completion.
-        run: docker compose -p naturally-modern-tests -f compose.modern.yml run --rm -e NATURALLY_CONFIG_PATH=/app/settings/testing.json -e XDEBUG_MODE=coverage tools php -d memory_limit=512M vendor/bin/phpunit --configuration phpunit.foundation.xml --coverage-text=/run/runtime/coverage/report.txt --coverage-html=/run/runtime/coverage/html --coverage-clover=/run/runtime/coverage/clover.xml --coverage-jsonl=/run/runtime/coverage/branches
+        run: docker compose -p naturally-modern-tests -f compose.modern.yml run --rm -e NATURALLY_CONFIG_PATH=/app/settings/testing.json -e XDEBUG_MODE=coverage tools php -d memory_limit=768M vendor/bin/phpunit --configuration phpunit.foundation.xml --coverage-text=/run/runtime/coverage/report.txt --coverage-html=/run/runtime/coverage/html --coverage-clover=/run/runtime/coverage/clover.xml --coverage-jsonl=/run/runtime/coverage/branches
       - name: Check modern line and observed branch thresholds and expose limitations
         # The JSON explicitly reports files lacking branch data. Strict final
         # acceptance remains blocked until subprocess/legacy evidence is complete.
