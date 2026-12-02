@@ -10,6 +10,7 @@ final readonly class MailboxVerification
         #[\SensitiveParameter] private SocialIdentity $identity,
         #[\SensitiveParameter] private EmailAddress $email,
         public int $expiresAt,
+        private int $issuedAt,
     ) {}
 
     public static function forIdentity(
@@ -18,7 +19,7 @@ final readonly class MailboxVerification
         int $issuedAt,
         int $now,
     ): self {
-        return new self($identity, $email, SocialRegistrationWindow::expiration($issuedAt, $now));
+        return new self($identity, $email, SocialRegistrationWindow::expiration($issuedAt, $now), $issuedAt);
     }
 
     public function identity(): SocialIdentity
@@ -29,6 +30,11 @@ final readonly class MailboxVerification
     public function email(): EmailAddress
     {
         return $this->email;
+    }
+
+    public function secondsRemaining(int $now): int
+    {
+        return SocialRegistrationWindow::expiration($this->issuedAt, $now) - $now;
     }
 
     public function __debugInfo(): array

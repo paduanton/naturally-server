@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Infrastructure;
 
+use App\Modules\Identity\Application\EnrollmentChallenges;
 use App\Modules\Identity\Application\OAuthClock;
 use App\Modules\Identity\Application\OAuthFlowPolicy;
 use App\Modules\Identity\Application\OAuthProvider;
@@ -20,6 +21,7 @@ final class IdentityServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(OAuthClock::class, FrameworkOAuthClock::class);
+        $this->app->bind(EnrollmentChallenges::class, RedisEnrollmentChallenges::class);
         $this->app->bind(SocialAuthenticationStore::class, MysqlSocialAuthenticationStore::class);
         $this->app->bind(SocialRegistrationStore::class, MysqlSocialRegistrationStore::class);
         $this->app->bind(OAuthFlowPolicy::class, static fn ($app) => new OAuthFlowPolicy(

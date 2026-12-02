@@ -20,11 +20,20 @@ final readonly class SocialRegistrationProof
 
     public function identityAt(int $now): SocialIdentity
     {
+        $this->expirationAt($now);
         try {
-            SocialRegistrationWindow::expiration($this->issuedAt, $now);
             $provider = SocialProvider::tryFrom($this->provider) ?? throw new OAuthDenied();
 
             return SocialIdentity::fromProvider($provider, $this->subject, $this->email, $this->verified);
+        } catch (\InvalidArgumentException) {
+            throw new OAuthDenied();
+        }
+    }
+
+    public function expirationAt(int $now): int
+    {
+        try {
+            return SocialRegistrationWindow::expiration($this->issuedAt, $now);
         } catch (\InvalidArgumentException) {
             throw new OAuthDenied();
         }
