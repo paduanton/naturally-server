@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Application;
 
 use App\Modules\Identity\Domain\OAuthPurpose;
+use App\Modules\Identity\Domain\SocialIdentityConflict;
 use App\Modules\Identity\Domain\SocialProvider;
 
 final readonly class CompleteOAuth
@@ -19,10 +20,14 @@ final readonly class CompleteOAuth
 
     public function handle(
         OAuthContext $context,
-        SocialProvider $provider,
+        SocialProvider|string $provider,
         #[\SensitiveParameter] string $state,
         #[\SensitiveParameter] ?string $code,
     ): OAuthResult {
+        $provider = is_string($provider) ? SocialProvider::tryFrom($provider) : $provider;
+        if ($provider === null) {
+            throw new OAuthDenied();
+        }
         $pending = $this->states->consume($context, $provider, $state);
         if ($code === null) {
             throw new OAuthDenied();
@@ -49,7 +54,11 @@ final readonly class CompleteOAuth
 
         if ($pending->purpose === OAuthPurpose::Link) {
             $this->policy->assertRecentConfirmation($context->confirmedAt);
-            $method = $this->links->handle($actor, $identity)->id;
+            try {
+                $method = $this->links->handle($actor, $identity)->id;
+            } catch (SocialIdentityConflict) {
+                throw new OAuthLinkConflict();
+            }
         } else {
             $method = $this->accounts->confirm($actor, $identity);
         }

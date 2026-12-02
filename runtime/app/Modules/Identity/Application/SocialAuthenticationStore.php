@@ -13,4 +13,6 @@ interface SocialAuthenticationStore
     public function actorForIdentity(SocialIdentity $identity): ?SocialSignInData;
 
     public function confirm(SessionActor $actor, SocialIdentity $identity): int;
+
+    public function isMethodCurrent(int $actorId, int $methodId): bool;
 }

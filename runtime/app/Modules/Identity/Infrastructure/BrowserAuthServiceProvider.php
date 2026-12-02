@@ -32,7 +32,7 @@ final class BrowserAuthServiceProvider extends ServiceProvider
         $this->app->singleton(FortifyResponses\RegisterResponse::class, IdentityHttp\RegisteredResponse::class);
         $this->app->singleton(FortifyResponses\LoginResponse::class, IdentityHttp\AuthenticatedResponse::class);
         $this->app->singleton(FortifyResponses\LogoutResponse::class, IdentityHttp\SessionResponse::class);
-        $this->app->singleton(FortifyResponses\PasswordConfirmedResponse::class, IdentityHttp\SessionResponse::class);
+        $this->app->singleton(FortifyResponses\PasswordConfirmedResponse::class, IdentityHttp\LocalPasswordConfirmedResponse::class);
         $this->app->singleton(FortifyResponses\PasswordUpdateResponse::class, IdentityHttp\PasswordChangedResponse::class);
     }
 
@@ -45,6 +45,17 @@ final class BrowserAuthServiceProvider extends ServiceProvider
         \Illuminate\Auth\Notifications\VerifyEmail::createUrlUsing(static fn ($user): string => \Illuminate\Support\Facades\URL::temporarySignedRoute('identity.email.verify', \Illuminate\Support\Facades\Date::now()->addMinutes(60), ['id' => $user->getAuthIdentifier(), 'hash' => sha1($user->getEmailForVerification())]));
         Event::listen(Login::class, StampAuthentication::class);
         $this->app->afterResolving(RateLimiter::class, static function (RateLimiter $limiter): void {
+            $limiter->for('identity-oauth-start', static function (Request $request): array {
+                $key = config('app.key');
+                $limits = [Limit::perMinute(30)->by(hash_hmac('sha256', 'oauth-start-ip|'.$request->ip(), $key))];
+                $actor = $request->user('web');
+                if ($actor !== null) {
+                    $limits[] = Limit::perMinute(10)->by(hash_hmac('sha256', 'oauth-start-actor|'.$actor->getAuthIdentifier(), $key));
+                }
+                return $limits;
+            });
+            $limiter->for('identity-oauth-callback', static fn (Request $request) =>
+                Limit::perMinute(60)->by(hash_hmac('sha256', 'oauth-callback-ip|'.$request->ip(), config('app.key'))));
             $limiter->for('identity-social-change', static fn (Request $request) => [
                 Limit::perMinute(10)->by(hash_hmac('sha256', 'social-actor|'.$request->user()->getAuthIdentifier(), config('app.key'))),
                 Limit::perMinute(30)->by(hash_hmac('sha256', 'social-ip|'.$request->ip(), config('app.key'))),
@@ -100,6 +111,7 @@ final class BrowserAuthServiceProvider extends ServiceProvider
             \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
             \Illuminate\Session\Middleware\StartSession::class,
             IdentityHttp\Middleware\EnforceSessionAge::class,
+            IdentityHttp\Middleware\EnforceSocialSession::class,
             \Laravel\Sanctum\Http\Middleware\AuthenticateSession::class,
             IdentityHttp\Middleware\VerifyBrowserRequest::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,

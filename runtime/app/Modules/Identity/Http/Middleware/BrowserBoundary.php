@@ -21,11 +21,11 @@ final class BrowserBoundary
         $origin = $scheme.'://'.strtolower($url['host']).($port === $defaultPort ? '' : ':'.$port);
         abort_unless($request->getSchemeAndHttpHost() === $origin, 403);
         $sentOrigin = $request->headers->get('Origin');
-        $signedNavigation = $request->isMethod('GET') && $request->routeIs('identity.email.verify')
+        $callbackNavigation = $request->isMethod('GET') && $request->routeIs('identity.email.verify', 'identity.social.callback')
             && $sentOrigin === null && $request->header('Sec-Fetch-Mode') === 'navigate'
             && $request->header('Sec-Fetch-Dest') === 'document';
         abort_if(($sentOrigin !== null && $sentOrigin !== $origin)
-            || ($request->header('Sec-Fetch-Site') === 'cross-site' && !$signedNavigation), 403);
+            || ($request->header('Sec-Fetch-Site') === 'cross-site' && !$callbackNavigation), 403);
         $writing = !in_array($request->method(), ['GET', 'HEAD', 'OPTIONS'], true);
         abort_if($writing && $request->query->count() > 0, 400);
         abort_if($writing && !$request->isJson(), 415);

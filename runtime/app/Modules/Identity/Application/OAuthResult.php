@@ -21,6 +21,37 @@ final readonly class OAuthResult
         return $this->registrationIdentity;
     }
 
+    public function isLogin(): bool
+    {
+        return $this->purpose === OAuthPurpose::Login;
+    }
+
+    public function isConfirmation(): bool
+    {
+        return $this->purpose === OAuthPurpose::Confirm;
+    }
+
+    public function returnPath(): string
+    {
+        return $this->purpose->returnPath();
+    }
+
+    /** @return array{provider: string, subject: string, email: ?string, verified: bool}|null */
+    public function registrationData(): ?array
+    {
+        $identity = $this->registrationIdentity;
+        if ($identity === null) {
+            return null;
+        }
+
+        return [
+            'provider' => $identity->provider->value,
+            'subject' => $identity->subject(),
+            'email' => $identity->email()?->value,
+            'verified' => $identity->emailVerified,
+        ];
+    }
+
     public function __debugInfo(): array
     {
         return ['result' => '[REDACTED]'];

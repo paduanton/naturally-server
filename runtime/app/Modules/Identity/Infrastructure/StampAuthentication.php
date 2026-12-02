@@ -18,7 +18,7 @@ final class StampAuthentication
             $request->session()->put('password_hash_web', auth()->guard('web')->hashPasswordForCookie($event->user->getAuthPassword()));
             // A login event can also come from a social provider. Only successful
             // local credential responses establish password confirmation.
-            $request->session()->forget('auth.password_confirmed_at');
+            $request->session()->forget(['auth.password_confirmed_at', '_identity_social_account_id', '_identity_social_registration']);
         }
     }
 }

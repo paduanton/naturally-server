@@ -23,6 +23,9 @@ final class ProblemDetailsRenderer
             default => 500,
         };
         $headers = $exception instanceof HttpExceptionInterface ? $exception->getHeaders() : [];
+        if ($request->is('api/v1/auth/social/*/callback')) {
+            $headers['Referrer-Policy'] = 'no-referrer';
+        }
 
         $body = [
             'type' => 'about:blank',

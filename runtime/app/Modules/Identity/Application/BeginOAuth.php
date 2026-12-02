@@ -15,8 +15,13 @@ final readonly class BeginOAuth
         private OAuthFlowPolicy $policy,
     ) {}
 
-    public function handle(OAuthContext $context, SocialProvider $provider, OAuthPurpose $purpose): OAuthAuthorization
+    public function handle(OAuthContext $context, SocialProvider|string $provider, OAuthPurpose|string $purpose): OAuthAuthorization
     {
+        $provider = is_string($provider) ? SocialProvider::tryFrom($provider) : $provider;
+        $purpose = is_string($purpose) ? OAuthPurpose::tryFrom($purpose) : $purpose;
+        if ($provider === null || $purpose === null) {
+            throw new OAuthDenied();
+        }
         $this->policy->authorize($context, $purpose);
         $authorization = $this->provider->begin($provider);
         $this->states->remember($context, $provider, $purpose, $authorization->state(), $authorization->verifier());

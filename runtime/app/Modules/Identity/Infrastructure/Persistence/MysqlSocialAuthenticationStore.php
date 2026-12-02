@@ -47,6 +47,14 @@ final class MysqlSocialAuthenticationStore implements SocialAuthenticationStore
         }, 3);
     }
 
+    public function isMethodCurrent(int $actorId, int $methodId): bool
+    {
+        return SocialAccount::query()
+            ->whereKey($methodId)
+            ->whereIn('user_id', User::query()->select('id')->whereKey($actorId))
+            ->exists();
+    }
+
     private function ownedMethod(int $actorId, SocialIdentity $identity): int
     {
         $method = SocialAccount::query()

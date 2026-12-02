@@ -9,6 +9,10 @@ use Laravel\Sanctum\Http\Controllers\CsrfCookieController;
 
 Route::prefix('api/v1/users/me')->middleware(['identity.browser', 'auth:web'])->group(static function (): void {
     Route::get('social-accounts', [SocialAccountsController::class, 'index'])->name('identity.social.index');
+    Route::post('social-accounts/{provider}/authorization', [OAuthController::class, 'link'])
+        ->where('provider', 'google|facebook|x')
+        ->middleware([Middleware\RequireRecentAuthentication::class, 'identity.throttle:identity-oauth-start'])
+        ->name('identity.social.link');
     Route::delete('social-accounts/{account}', [SocialAccountsController::class, 'destroy'])
         ->where('account', '[1-9][0-9]*')
         ->middleware([Middleware\RequireRecentAuthentication::class, 'identity.throttle:identity-social-change'])
@@ -23,6 +27,18 @@ Route::prefix('api/v1/users/me')->middleware(['identity.browser', 'auth:web'])->
 });
 
 Route::prefix('api/v1/auth')->middleware('identity.browser')->group(static function (): void {
+    Route::post('social/{provider}/authorization', [OAuthController::class, 'login'])
+        ->where('provider', 'google|facebook|x')
+        ->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-oauth-start'])
+        ->name('identity.social.login');
+    Route::post('social/{provider}/confirmation', [OAuthController::class, 'confirm'])
+        ->where('provider', 'google|facebook|x')
+        ->middleware(['auth:web', 'identity.throttle:identity-oauth-start'])
+        ->name('identity.social.confirm');
+    Route::get('social/{provider}/callback', [OAuthController::class, 'callback'])
+        ->where('provider', 'google|facebook|x')
+        ->middleware('identity.throttle:identity-oauth-callback')
+        ->name('identity.social.callback');
     Route::post('account/restore', ConsumeRestoration::class)->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-restoration-consume'])->name('identity.account.restoration.consume');
     Route::post('account/restoration', RequestRestoration::class)->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-restoration-request'])->name('identity.account.restoration.request');
     Route::get('csrf-cookie', [CsrfCookieController::class, 'show'])->name('identity.csrf');
