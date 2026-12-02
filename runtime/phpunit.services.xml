@@ -38,6 +38,7 @@
             <file>tests/Integration/SocialAccountsTest.php</file>
             <file>tests/Integration/BrowserSocialAccountsTest.php</file>
             <file>tests/Integration/SocialLinkTest.php</file>
+            <file>tests/Integration/SocialRegistrationTest.php</file>
             <file>tests/Integration/OAuthStateTest.php</file>
             <file>tests/Integration/SocialFlowTest.php</file>
             <file>tests/Integration/BrowserOAuthTest.php</file>

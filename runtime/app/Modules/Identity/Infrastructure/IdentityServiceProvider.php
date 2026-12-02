@@ -8,7 +8,9 @@ use App\Modules\Identity\Application\OAuthClock;
 use App\Modules\Identity\Application\OAuthFlowPolicy;
 use App\Modules\Identity\Application\OAuthProvider;
 use App\Modules\Identity\Application\SocialAuthenticationStore;
+use App\Modules\Identity\Application\SocialRegistrationStore;
 use App\Modules\Identity\Infrastructure\Persistence\MysqlSocialAuthenticationStore;
+use App\Modules\Identity\Infrastructure\Persistence\MysqlSocialRegistrationStore;
 use App\Shared\Infrastructure\RuntimeConfiguration;
 use GuzzleHttp\Client;
 use Illuminate\Support\ServiceProvider;
@@ -19,6 +21,7 @@ final class IdentityServiceProvider extends ServiceProvider
     {
         $this->app->bind(OAuthClock::class, FrameworkOAuthClock::class);
         $this->app->bind(SocialAuthenticationStore::class, MysqlSocialAuthenticationStore::class);
+        $this->app->bind(SocialRegistrationStore::class, MysqlSocialRegistrationStore::class);
         $this->app->bind(OAuthFlowPolicy::class, static fn ($app) => new OAuthFlowPolicy(
             $app->make(SocialAuthenticationStore::class),
             $app->make(OAuthClock::class),
