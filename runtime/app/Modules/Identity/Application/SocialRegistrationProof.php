@@ -24,7 +24,11 @@ final readonly class SocialRegistrationProof
         }
         $provider = SocialProvider::tryFrom($this->provider) ?? throw new OAuthDenied();
 
-        return SocialIdentity::fromProvider($provider, $this->subject, $this->email, $this->verified);
+        try {
+            return SocialIdentity::fromProvider($provider, $this->subject, $this->email, $this->verified);
+        } catch (\InvalidArgumentException) {
+            throw new OAuthDenied();
+        }
     }
 
     public function __debugInfo(): array

@@ -75,7 +75,9 @@ final class BrowserTransportTest extends BrowserTestCase
     {
         $routes = [];
         foreach ($this->app->make('router')->getRoutes() as $route) {
-            if (str_starts_with($route->uri(), 'api/v1/auth/')) { $routes[$route->uri()] = $route->methods(); }
+            if (str_starts_with($route->uri(), 'api/v1/auth/')) {
+                $routes[$route->uri()] = [...($routes[$route->uri()] ?? []), ...$route->methods()];
+            }
         }
         ksort($routes);
         self::assertSame([
@@ -95,6 +97,7 @@ final class BrowserTransportTest extends BrowserTestCase
             'api/v1/auth/sessions' => ['GET', 'HEAD'],
             'api/v1/auth/sessions/others' => ['DELETE'],
             'api/v1/auth/sessions/{session}' => ['DELETE'],
+            'api/v1/auth/social/registration' => ['GET', 'HEAD', 'POST'],
             'api/v1/auth/social/{provider}/authorization' => ['POST'],
             'api/v1/auth/social/{provider}/callback' => ['GET', 'HEAD'],
             'api/v1/auth/social/{provider}/confirmation' => ['POST'],

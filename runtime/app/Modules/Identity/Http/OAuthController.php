@@ -26,6 +26,7 @@ final readonly class OAuthController
         private BeginOAuth $begin,
         private CompleteOAuth $complete,
         private SocialAuthenticationStore $accounts,
+        private PendingSocialRegistrationSession $pending,
     ) {}
 
     public function login(OAuthStartRequest $request, string $provider): JsonResponse
@@ -72,7 +73,7 @@ final readonly class OAuthController
     {
         $registration = $result->registrationData();
         if ($registration !== null) {
-            $request->session()->put('_identity_social_registration', $registration + ['issued_at' => Date::now()->getTimestamp()]);
+            $this->pending->remember($request->session(), $registration);
             return '/auth/social/complete';
         }
 

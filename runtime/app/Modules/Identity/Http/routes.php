@@ -27,6 +27,11 @@ Route::prefix('api/v1/users/me')->middleware(['identity.browser', 'auth:web'])->
 });
 
 Route::prefix('api/v1/auth')->middleware('identity.browser')->group(static function (): void {
+    Route::get('social/registration', [SocialRegistrationController::class, 'show'])
+        ->middleware(Middleware\RequireGuest::class)->name('identity.social.registration.show');
+    Route::post('social/registration', [SocialRegistrationController::class, 'store'])
+        ->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-registration'])
+        ->name('identity.social.registration.store');
     Route::post('social/{provider}/authorization', [OAuthController::class, 'login'])
         ->where('provider', 'google|facebook|x')
         ->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-oauth-start'])
