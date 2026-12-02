@@ -68,7 +68,7 @@ final class SocialiteProviderTest extends TestCase
         $access = bin2hex(random_bytes(24));
         $refresh = bin2hex(random_bytes(24));
         $claims = match ($provider) {
-            SocialProvider::Google => ['sub' => '000Subject', 'email' => 'user@example.test', 'email_verified' => true],
+            SocialProvider::Google => ['sub' => '000Subject', 'email' => 'user@gmail.com', 'email_verified' => true],
             SocialProvider::Facebook => ['id' => '000Subject', 'email' => 'user@example.test', 'email_verified' => true],
             SocialProvider::X => ['data' => ['id' => '000Subject']],
         };
@@ -137,6 +137,37 @@ final class SocialiteProviderTest extends TestCase
         yield 'Google' => [SocialProvider::Google, 'accounts.google.com', 'www.googleapis.com'];
         yield 'Facebook' => [SocialProvider::Facebook, 'www.facebook.com', 'graph.facebook.com'];
         yield 'X' => [SocialProvider::X, 'x.com', 'api.x.com'];
+    }
+
+    #[DataProvider('googleMailboxClaims')]
+    public function test_google_requires_authority_over_the_mailbox(array $claims, bool $authoritative): void
+    {
+        $broker = $this->broker(SocialProvider::Google, [
+            self::response(['access_token' => 'synthetic-access-token']),
+            self::response(['sub' => 'provider-id'] + $claims),
+        ]);
+        $authorization = $broker->begin(SocialProvider::Google);
+        $proof = new OAuthCallbackProof('synthetic-code', $authorization->state(), $authorization->verifier());
+
+        $identity = $broker->identify(SocialProvider::Google, $proof);
+
+        self::assertSame('provider-id', $identity->subject());
+        self::assertSame($authoritative, $identity->emailVerified);
+        self::assertCount(2, $this->history);
+    }
+
+    public static function googleMailboxClaims(): iterable
+    {
+        yield 'Gmail with verified flag' => [['email' => 'user@GMAIL.COM', 'email_verified' => true], true];
+        yield 'Workspace with verified flag' => [['email' => 'user@example.test', 'email_verified' => true, 'hd' => 'example.test'], true];
+        yield 'previously verified external mailbox' => [['email' => 'user@example.test', 'email_verified' => true], false];
+        yield 'external address that contains Gmail domain' => [['email' => 'user@gmail.com.example.test', 'email_verified' => true], false];
+        yield 'empty Workspace domain' => [['email' => 'user@example.test', 'email_verified' => true, 'hd' => ''], false];
+        yield 'malformed Workspace domain' => [['email' => 'user@example.test', 'email_verified' => true, 'hd' => 'https://example.test'], false];
+        yield 'typed Workspace domain required' => [['email' => 'user@example.test', 'email_verified' => true, 'hd' => ['example.test']], false];
+        yield 'unverified Workspace mailbox' => [['email' => 'user@example.test', 'email_verified' => false, 'hd' => 'example.test'], false];
+        yield 'non-boolean confirmation' => [['email' => 'user@gmail.com', 'email_verified' => 'true'], false];
+        yield 'no email' => [['email_verified' => true, 'hd' => 'example.test'], false];
     }
 
     public function test_disabled_provider_performs_no_http_requests(): void

@@ -51,13 +51,32 @@ final readonly class SocialiteOAuthProvider implements OAuthProvider
                 throw new OAuthDenied();
             }
 
-            return SocialIdentity::fromProvider($provider, $subject, $email,
-                $provider === SocialProvider::Google && ($user->user['email_verified'] ?? false) === true);
+            $authoritativeEmail = $provider === SocialProvider::Google
+                && $this->googleHasMailboxAuthority($email, $user->user);
+
+            return SocialIdentity::fromProvider($provider, $subject, $email, $authoritativeEmail);
         } catch (GuzzleException) {
             throw new OAuthUnavailable();
         } catch (InvalidStateException|\InvalidArgumentException) {
             throw new OAuthDenied();
         }
+    }
+
+    /** @param array<string, mixed> $claims */
+    private function googleHasMailboxAuthority(#[\SensitiveParameter] ?string $email, #[\SensitiveParameter] array $claims): bool
+    {
+        if ($email === null || ($claims['email_verified'] ?? false) !== true) {
+            return false;
+        }
+        if (str_ends_with(strtolower($email), '@gmail.com')) {
+            return true;
+        }
+
+        // Google can verify an external mailbox at signup without hosting it.
+        $hostedDomain = $claims['hd'] ?? null;
+
+        return is_string($hostedDomain)
+            && filter_var($hostedDomain, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) !== false;
     }
 
     private function request(?OAuthCallbackProof $proof = null): Request
