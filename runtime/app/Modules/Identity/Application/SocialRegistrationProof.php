@@ -6,6 +6,7 @@ namespace App\Modules\Identity\Application;
 
 use App\Modules\Identity\Domain\SocialIdentity;
 use App\Modules\Identity\Domain\SocialProvider;
+use App\Modules\Identity\Domain\SocialRegistrationWindow;
 
 final readonly class SocialRegistrationProof
 {
@@ -19,12 +20,10 @@ final readonly class SocialRegistrationProof
 
     public function identityAt(int $now): SocialIdentity
     {
-        if ($this->issuedAt > $now || $this->issuedAt <= $now - 600) {
-            throw new OAuthDenied();
-        }
-        $provider = SocialProvider::tryFrom($this->provider) ?? throw new OAuthDenied();
-
         try {
+            SocialRegistrationWindow::expiration($this->issuedAt, $now);
+            $provider = SocialProvider::tryFrom($this->provider) ?? throw new OAuthDenied();
+
             return SocialIdentity::fromProvider($provider, $this->subject, $this->email, $this->verified);
         } catch (\InvalidArgumentException) {
             throw new OAuthDenied();
