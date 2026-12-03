@@ -12,5 +12,9 @@ interface EnrollmentChallenges
 {
     public function issue(OAuthContext $context, MailboxVerification $claim, EnrollmentToken $token): void;
 
-    public function consume(OAuthContext $context, SocialRegistrationProof $proof, EnrollmentToken $token): EmailAddress;
+    public function consume(OAuthContext $context, SocialRegistrationProof $proof, EnrollmentToken $token): MailboxGrant;
+
+    public function mailboxFor(OAuthContext $context, SocialRegistrationProof $proof, EnrollmentToken $reference): ?EmailAddress;
+
+    public function forget(OAuthContext $context, SocialRegistrationProof $proof, ?EnrollmentToken $expectedToken = null): void;
 }

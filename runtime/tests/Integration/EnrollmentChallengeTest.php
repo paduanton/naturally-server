@@ -76,9 +76,9 @@ final class EnrollmentChallengeTest extends TestCase
             self::assertFalse(str_contains($fixture['key'], $value));
             self::assertFalse(str_contains($payload, $value));
         }
-        self::assertSame('person@example.test',
-            $this->store()->consume($fixture['context'], $fixture['proof'], $fixture['token'])->value);
-        self::assertSame(0, $redis->exists($fixture['key']));
+        $grant = $this->store()->consume($fixture['context'], $fixture['proof'], $fixture['token']);
+        self::assertSame('person@example.test', $grant->email()->value);
+        self::assertSame(1, $redis->exists($fixture['key']));
     }
 
     public function test_mismatches_preserve_the_challenge_for_the_original_session_and_identity(): void
@@ -98,7 +98,7 @@ final class EnrollmentChallengeTest extends TestCase
             $this->assertThrows(fn () => $store->consume(...$attempt), OAuthDenied::class);
         }
 
-        self::assertSame('person@example.test', $store->consume($fixture['context'], $fixture['proof'], $fixture['token'])->value);
+        self::assertSame('person@example.test', $store->consume($fixture['context'], $fixture['proof'], $fixture['token'])->email()->value);
         $this->assertThrows(fn () => $store->consume($fixture['context'], $fixture['proof'], $fixture['token']), OAuthDenied::class);
     }
 
@@ -113,7 +113,71 @@ final class EnrollmentChallengeTest extends TestCase
         $store->issue($fixture['context'], $claim, $replacement);
 
         $this->assertThrows(fn () => $store->consume($fixture['context'], $fixture['proof'], $fixture['token']), OAuthDenied::class);
-        self::assertSame('other@example.test', $store->consume($fixture['context'], $fixture['proof'], $replacement)->value);
+        self::assertSame('other@example.test', $store->consume($fixture['context'], $fixture['proof'], $replacement)->email()->value);
+    }
+
+    public function test_verified_mailbox_grant_is_revocable_and_preserves_the_original_ttl(): void
+    {
+        $fixture = $this->fixture(420);
+        $store = $this->store();
+        $store->issue($fixture['context'], $fixture['claim'], $fixture['token']);
+        $redis = Redis::connection('cache');
+        $remaining = $redis->pttl($fixture['key']);
+
+        $grant = $store->consume($fixture['context'], $fixture['proof'], $fixture['token']);
+        self::assertSame('person@example.test', $grant->email()->value);
+        $reference = $grant->reference();
+        self::assertFalse(hash_equals($fixture['token']->reveal(), $reference->reveal()));
+        self::assertGreaterThan(0, $redis->pttl($fixture['key']));
+        self::assertLessThanOrEqual($remaining, $redis->pttl($fixture['key']));
+        self::assertSame('person@example.test',
+            $store->mailboxFor($fixture['context'], $fixture['proof'], $reference)?->value);
+        self::assertNull($store->mailboxFor($fixture['context'], $fixture['proof'], $fixture['token']));
+        self::assertNull($store->mailboxFor(new OAuthContext(bin2hex(random_bytes(20)), null), $fixture['proof'], $reference));
+        self::assertFalse(str_contains(print_r($grant, true), $reference->reveal()));
+        self::assertSame('{}', json_encode($grant, JSON_THROW_ON_ERROR));
+
+        $store->forget($fixture['context'], $fixture['proof'], $fixture['token']);
+        self::assertNotNull($store->mailboxFor($fixture['context'], $fixture['proof'], $reference));
+        $store->forget($fixture['context'], $fixture['proof']);
+        self::assertNull($store->mailboxFor($fixture['context'], $fixture['proof'], $reference));
+        self::assertSame(0, $redis->exists($fixture['key']));
+    }
+
+    public function test_conditional_cleanup_cannot_revoke_a_replacement_challenge(): void
+    {
+        $fixture = $this->fixture();
+        $store = $this->store();
+        $store->issue($fixture['context'], $fixture['claim'], $fixture['token']);
+        $replacement = EnrollmentToken::fromString(bin2hex(random_bytes(32)));
+        $store->issue($fixture['context'], $fixture['claim'], $replacement);
+        $store->forget($fixture['context'], $fixture['proof'], $fixture['token']);
+        $grant = $store->consume($fixture['context'], $fixture['proof'], $replacement);
+        self::assertSame('person@example.test', $grant->email()->value);
+
+        $another = EnrollmentToken::fromString(bin2hex(random_bytes(32)));
+        $store->issue($fixture['context'], $fixture['claim'], $another);
+        self::assertNull($store->mailboxFor($fixture['context'], $fixture['proof'], $grant->reference()));
+        $store->forget($fixture['context'], $fixture['proof'], $another);
+        $this->assertThrows(fn () => $store->consume($fixture['context'], $fixture['proof'], $another), OAuthDenied::class);
+    }
+
+    public function test_grant_cannot_be_serialized_and_expires_even_if_redis_still_has_the_record(): void
+    {
+        $point = Date::now()->toImmutable();
+        Date::setTestNow($point);
+        $fixture = $this->fixture();
+        $store = $this->store();
+        $store->issue($fixture['context'], $fixture['claim'], $fixture['token']);
+        $grant = $store->consume($fixture['context'], $fixture['proof'], $fixture['token']);
+        $this->assertThrows(fn () => serialize($grant), \LogicException::class);
+
+        Date::setTestNow($point->addSeconds(600));
+        self::assertSame(1, Redis::connection('cache')->exists($fixture['key']));
+        $this->assertThrows(
+            fn () => $store->mailboxFor($fixture['context'], $fixture['proof'], $grant->reference()),
+            OAuthDenied::class,
+        );
     }
 
     public function test_expired_or_corrupted_records_are_rejected(): void
@@ -142,7 +206,7 @@ final class EnrollmentChallengeTest extends TestCase
         $redis->setex($second['key'], 30, $redis->get($first['key']));
 
         $this->assertThrows(fn () => $store->consume($second['context'], $second['proof'], $first['token']), OAuthDenied::class);
-        self::assertSame('person@example.test', $store->consume($first['context'], $first['proof'], $first['token'])->value);
+        self::assertSame('person@example.test', $store->consume($first['context'], $first['proof'], $first['token'])->email()->value);
     }
 
     public function test_connection_failure_is_reported_as_unavailable(): void
@@ -155,6 +219,8 @@ final class EnrollmentChallengeTest extends TestCase
 
         $this->assertThrows(fn () => $store->issue($fixture['context'], $fixture['claim'], $fixture['token']), OAuthUnavailable::class);
         $this->assertThrows(fn () => $store->consume($fixture['context'], $fixture['proof'], $fixture['token']), OAuthUnavailable::class);
+        $this->assertThrows(fn () => $store->mailboxFor($fixture['context'], $fixture['proof'], $fixture['token']), OAuthUnavailable::class);
+        $this->assertThrows(fn () => $store->forget($fixture['context'], $fixture['proof']), OAuthUnavailable::class);
         self::assertSame(0, Redis::connection('cache')->exists($fixture['key']));
     }
 
