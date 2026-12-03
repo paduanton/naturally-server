@@ -27,6 +27,12 @@ Route::prefix('api/v1/users/me')->middleware(['identity.browser', 'auth:web'])->
 });
 
 Route::prefix('api/v1/auth')->middleware('identity.browser')->group(static function (): void {
+    Route::post('social/registration/email', [MailboxProofController::class, 'request'])
+        ->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-mailbox-send'])
+        ->block(20, 3)->name('identity.social.mailbox.request');
+    Route::post('social/registration/email/verify', [MailboxProofController::class, 'confirm'])
+        ->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-mailbox-confirm'])
+        ->block(20, 3)->name('identity.social.mailbox.confirm');
     Route::get('social/registration', [SocialRegistrationController::class, 'show'])
         ->middleware(Middleware\RequireGuest::class)->name('identity.social.registration.show');
     Route::post('social/registration', [SocialRegistrationController::class, 'store'])

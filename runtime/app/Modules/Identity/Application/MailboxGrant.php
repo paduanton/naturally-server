@@ -24,6 +24,11 @@ final readonly class MailboxGrant
         return $this->reference;
     }
 
+    public function referenceForSession(): string
+    {
+        return $this->reference->reveal();
+    }
+
     public function __debugInfo(): array
     {
         return ['grant' => '[REDACTED]'];

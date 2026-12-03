@@ -37,4 +37,10 @@ final class PendingSocialRegistrationSession
         return new SocialRegistrationProof($data['provider'], $data['subject'], $data['email'],
             $data['verified'], $data['issued_at']);
     }
+
+    public function rememberGrant(Session $session, #[\SensitiveParameter] string $reference): void
+    {
+        $this->proof($session);
+        $session->put(self::KEY.'.mailbox_grant', $reference);
+    }
 }
