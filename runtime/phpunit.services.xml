@@ -42,6 +42,7 @@
             <file>tests/Integration/BrowserSocialRegistrationTest.php</file>
             <file>tests/Integration/OAuthStateTest.php</file>
             <file>tests/Integration/EnrollmentChallengeTest.php</file>
+            <file>tests/Integration/MailboxDeliveryTest.php</file>
             <file>tests/Integration/SocialFlowTest.php</file>
             <file>tests/Integration/BrowserOAuthTest.php</file>
             <file>tests/Integration/BrowserPhoneContactsTest.php</file>

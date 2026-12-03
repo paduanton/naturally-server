@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Application;
 
+use App\Modules\Identity\Domain\EmailAddress;
+use App\Modules\Identity\Domain\MailboxVerification;
 use App\Modules\Identity\Domain\SocialIdentity;
 use App\Modules\Identity\Domain\SocialProvider;
 use App\Modules\Identity\Domain\SocialRegistrationWindow;
@@ -28,6 +30,11 @@ final readonly class SocialRegistrationProof
         } catch (\InvalidArgumentException) {
             throw new OAuthDenied();
         }
+    }
+
+    public function verifyMailbox(EmailAddress $email, int $now): MailboxVerification
+    {
+        return MailboxVerification::forIdentity($this->identityAt($now), $email, $this->issuedAt, $now);
     }
 
     public function expirationAt(int $now): int
