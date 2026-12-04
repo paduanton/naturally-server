@@ -11,6 +11,7 @@ use App\Modules\Identity\Application\SocialRegistrationProof;
 use App\Modules\Identity\Domain\SocialIdentity;
 use App\Modules\Identity\Domain\SocialProvider;
 use App\Modules\Identity\Infrastructure\MailboxVerificationNotice;
+use App\Modules\Identity\Infrastructure\Persistence\SocialAccount;
 use App\Modules\Identity\Infrastructure\Persistence\User;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Mail;
@@ -28,6 +29,7 @@ use Tests\Support\FakeOAuthProvider;
 final class BrowserMailboxEnrollmentTest extends BrowserTestCase
 {
     private const string PATH = '/api/v1/auth/social/registration/email';
+    private const string REGISTRATION = '/api/v1/auth/social/registration';
     private FakeOAuthProvider $provider;
     /** @var list<array{OAuthContext, SocialRegistrationProof}> */
     private array $contexts = [];
@@ -130,6 +132,81 @@ final class BrowserMailboxEnrollmentTest extends BrowserTestCase
         $this->startPendingRegistration();
         $this->browser('POST', $verify, $payload)->assertUnauthorized();
         self::assertSame(0, User::count());
+    }
+
+    public function test_separate_mailbox_proof_completes_passwordless_signup_and_rotates_guest_session(): void
+    {
+        $email = 'selected@example.test';
+        $this->confirmMailbox($email);
+        $guest = $this->browserCookies;
+
+        $this->browser('GET', self::REGISTRATION)->assertOk()
+            ->assertJsonPath('data.email', $email)->assertJsonPath('data.email_verified', true);
+        $account = $this->browser('POST', self::REGISTRATION, $this->profile($email))->assertCreated();
+        $id = $account->json('data.id');
+        $this->browser('GET', '/api/v1/auth/me')->assertOk()
+            ->assertJsonPath('data.id', $id)->assertJsonPath('data.email_verified', true);
+        self::assertNull(User::findOrFail($id)->password);
+
+        $this->browserCookies = $guest;
+        $this->bootstrapBrowser();
+        $this->browser('GET', self::REGISTRATION)->assertUnauthorized();
+        self::assertSame(1, User::count());
+    }
+
+    public function test_revoked_grant_cannot_authorize_registration(): void
+    {
+        $email = 'selected@example.test';
+        $this->confirmMailbox($email);
+        [$context, $proof] = $this->contexts[0];
+        $this->app->make(EnrollmentChallenges::class)->forget($context, $proof);
+
+        $this->browser('GET', self::REGISTRATION)->assertOk()->assertJsonPath('data.email_verified', false);
+        $this->browser('POST', self::REGISTRATION, $this->profile($email))->assertUnprocessable();
+        self::assertSame(0, User::count());
+    }
+
+    public function test_verified_mailbox_cannot_merge_an_existing_account(): void
+    {
+        $existing = User::factory()->create(['email' => 'selected@example.test']);
+        $this->confirmMailbox($existing->email);
+
+        $this->browser('POST', self::REGISTRATION, $this->profile($existing->email))->assertConflict();
+        self::assertSame(1, User::count());
+        self::assertSame(0, SocialAccount::count());
+        $this->browser('GET', '/api/v1/auth/me')->assertUnauthorized();
+    }
+
+    public function test_cancellation_revokes_mailbox_grant_and_invalidates_guest_session(): void
+    {
+        $email = 'selected@example.test';
+        $this->confirmMailbox($email);
+        $guest = $this->browserCookies;
+        $sessionId = $this->app->make('session')->driver()->getId();
+
+        $this->browser('DELETE', self::REGISTRATION, ['user_id' => 1])->assertUnprocessable();
+        $this->browser('DELETE', self::REGISTRATION, csrf: false)->assertStatus(419);
+        $this->browser('DELETE', self::REGISTRATION)->assertNoContent();
+        self::assertNotSame($sessionId, $this->app->make('session')->driver()->getId());
+        $this->browser('GET', self::REGISTRATION)->assertUnauthorized();
+        $this->browser('DELETE', self::REGISTRATION)->assertNoContent();
+
+        $this->browserCookies = $guest;
+        $this->bootstrapBrowser();
+        $this->browser('POST', self::REGISTRATION, $this->profile($email))->assertUnauthorized();
+        self::assertSame(0, User::count());
+    }
+
+    private function confirmMailbox(string $email): void
+    {
+        $this->startPendingRegistration();
+        $this->browser('POST', self::PATH, ['email' => $email])->assertStatus(202);
+        $this->browser('POST', self::PATH.'/verify', ['token' => $this->deliveredToken()])->assertNoContent();
+    }
+
+    private function profile(string $email): array
+    {
+        return ['name' => 'Selected Person', 'username' => 'selected_person', 'email' => $email];
     }
 
     private function startPendingRegistration(): void

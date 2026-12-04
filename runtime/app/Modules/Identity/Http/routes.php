@@ -33,11 +33,12 @@ Route::prefix('api/v1/auth')->middleware('identity.browser')->group(static funct
     Route::post('social/registration/email/verify', [MailboxProofController::class, 'confirm'])
         ->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-mailbox-confirm'])
         ->block(20, 3)->name('identity.social.mailbox.confirm');
+    Route::delete('social/registration', [SocialRegistrationController::class, 'cancel'])->middleware(Middleware\RequireGuest::class)->block(20, 3)->name('identity.social.registration.cancel');
     Route::get('social/registration', [SocialRegistrationController::class, 'show'])
         ->middleware(Middleware\RequireGuest::class)->name('identity.social.registration.show');
     Route::post('social/registration', [SocialRegistrationController::class, 'store'])
         ->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-registration'])
-        ->name('identity.social.registration.store');
+        ->block(20, 3)->name('identity.social.registration.store');
     Route::post('social/{provider}/authorization', [OAuthController::class, 'login'])
         ->where('provider', 'google|facebook|x')
         ->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-oauth-start'])

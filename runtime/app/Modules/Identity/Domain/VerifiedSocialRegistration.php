@@ -18,8 +18,10 @@ final readonly class VerifiedSocialRegistration
         DisplayName $name,
         Username $username,
         #[\SensitiveParameter] EmailAddress $email,
+        #[\SensitiveParameter] ?EmailAddress $mailbox = null,
     ): self {
-        if (!$identity->emailVerified || $identity->email()?->value !== $email->value) {
+        $verified = $mailbox ?? ($identity->emailVerified ? $identity->email() : null);
+        if ($verified?->value !== $email->value) {
             throw new \DomainException('Email ownership must be verified before social registration.');
         }
 

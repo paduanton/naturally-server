@@ -34,13 +34,29 @@ final class PendingSocialRegistrationSession
             throw new OAuthDenied();
         }
 
-        return new SocialRegistrationProof($data['provider'], $data['subject'], $data['email'],
-            $data['verified'], $data['issued_at']);
+        return SocialRegistrationProof::fromSession($data['provider'], $data['subject'], $data['email'],
+            $data['verified'], $data['issued_at'], $this->grant($data));
     }
 
     public function rememberGrant(Session $session, #[\SensitiveParameter] string $reference): void
     {
         $this->proof($session);
         $session->put(self::KEY.'.mailbox_grant', $reference);
+    }
+
+    public function forget(Session $session): void
+    {
+        $session->forget(self::KEY);
+    }
+
+    private function grant(array $data): ?string
+    {
+        if (!array_key_exists('mailbox_grant', $data)) {
+            return null;
+        }
+        if (!is_string($data['mailbox_grant'])) {
+            throw new OAuthDenied();
+        }
+        return $data['mailbox_grant'];
     }
 }
