@@ -64,6 +64,9 @@ Route::prefix('api/v1/auth')->middleware('identity.browser')->group(static funct
     Route::get('sessions', CurrentSessions::class)->middleware('auth:web')->name('identity.sessions.index');
     Route::delete('sessions/{session}', RevokeSessionEndpoint::class)->where('session', '[a-f0-9]{64}')->middleware(['auth:web', Middleware\RequireRecentAuthentication::class, 'identity.throttle:identity-session-change'])->name('identity.sessions.destroy');
     Route::post('password/confirm', [BoundedPasswordConfirmation::class, 'store'])->middleware(['auth:web', 'identity.throttle:identity-confirmation'])->name('identity.password.confirm');
+    Route::post('password', EstablishPassword::class)
+        ->middleware(['auth:web', Middleware\RequireRecentAuthentication::class, 'identity.throttle:identity-password-establish'])
+        ->name('identity.password.establish');
     Route::put('password', [\Laravel\Fortify\Http\Controllers\PasswordController::class, 'update'])->middleware(['auth:web', Middleware\RequireRecentAuthentication::class])->name('identity.password.update');
     Route::post('register', [\Laravel\Fortify\Http\Controllers\RegisteredUserController::class, 'store'])->middleware([\App\Modules\Identity\Http\Middleware\RequireGuest::class, 'identity.throttle:identity-registration'])->name('identity.register');
     Route::post('login', [\Laravel\Fortify\Http\Controllers\AuthenticatedSessionController::class, 'store'])->middleware([\App\Modules\Identity\Http\Middleware\RequireGuest::class, 'identity.throttle:identity-login'])->name('identity.login');

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Infrastructure;
 
 use App\Modules\Identity\Application\EnrollmentChallenges;
+use App\Modules\Identity\Application\LocalPasswordEstablishment;
 use App\Modules\Identity\Application\MailboxVerificationDelivery;
 use App\Modules\Identity\Application\OAuthClock;
 use App\Modules\Identity\Application\OAuthFlowPolicy;
 use App\Modules\Identity\Application\OAuthProvider;
 use App\Modules\Identity\Application\SocialAuthenticationStore;
 use App\Modules\Identity\Application\SocialRegistrationStore;
+use App\Modules\Identity\Infrastructure\Persistence\MysqlLocalPasswordEstablishment;
 use App\Modules\Identity\Infrastructure\Persistence\MysqlSocialAuthenticationStore;
 use App\Modules\Identity\Infrastructure\Persistence\MysqlSocialRegistrationStore;
 use App\Shared\Infrastructure\RuntimeConfiguration;
@@ -22,6 +24,7 @@ final class IdentityServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(OAuthClock::class, FrameworkOAuthClock::class);
+        $this->app->bind(LocalPasswordEstablishment::class, MysqlLocalPasswordEstablishment::class);
         $this->app->bind(EnrollmentChallenges::class, RedisEnrollmentChallenges::class);
         $this->app->bind(MailboxVerificationDelivery::class, NativeMailboxVerificationDelivery::class);
         $this->app->bind(SocialAuthenticationStore::class, MysqlSocialAuthenticationStore::class);

@@ -89,7 +89,7 @@ final class BrowserTransportTest extends BrowserTestCase
             'api/v1/auth/login' => ['POST'],
             'api/v1/auth/logout' => ['POST'],
             'api/v1/auth/me' => ['GET', 'HEAD'],
-            'api/v1/auth/password' => ['PUT'],
+            'api/v1/auth/password' => ['POST', 'PUT'],
             'api/v1/auth/password/confirm' => ['POST'],
             'api/v1/auth/password/recovery' => ['POST'],
             'api/v1/auth/password/reset' => ['POST'],

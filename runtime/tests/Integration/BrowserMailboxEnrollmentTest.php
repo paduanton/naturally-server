@@ -13,9 +13,11 @@ use App\Modules\Identity\Domain\SocialProvider;
 use App\Modules\Identity\Infrastructure\MailboxVerificationNotice;
 use App\Modules\Identity\Infrastructure\Persistence\SocialAccount;
 use App\Modules\Identity\Infrastructure\Persistence\User;
+use App\Modules\Identity\Infrastructure\RestorationTokenRepository;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Facades\URL;
 use PHPUnit\Framework\Attributes\CoversDirectoryRecursively;
 use PHPUnit\Framework\Attributes\UsesDirectoryRecursively;
 use Tests\Support\BrowserTestCase;
@@ -197,6 +199,58 @@ final class BrowserMailboxEnrollmentTest extends BrowserTestCase
         self::assertSame(0, User::count());
     }
 
+    public function test_mailbox_enrollment_can_transition_to_local_credentials_and_restore_the_account(): void
+    {
+        $email = 'lifecycle@example.test';
+        $this->confirmMailbox($email);
+        $created = $this->browser('POST', self::REGISTRATION, $this->profile($email))->assertCreated();
+        $actor = $created->json('data.id');
+
+        $authorization = $this->browser('POST', '/api/v1/auth/social/facebook/confirmation')->assertOk();
+        parse_str(parse_url($authorization->json('data.authorization_url'), PHP_URL_QUERY), $query);
+        $callback = http_build_query(['state' => $query['state'], 'code' => bin2hex(random_bytes(16))]);
+        $this->browser('GET', '/api/v1/auth/social/facebook/callback?'.$callback)->assertRedirect('/settings/security');
+
+        $password = bin2hex(random_bytes(24));
+        $this->browser('POST', '/api/v1/auth/password', [
+            'password' => $password, 'password_confirmation' => $password,
+        ])->assertNoContent();
+        $this->browser('GET', '/api/v1/auth/me')->assertUnauthorized();
+        $this->loginWith($email, $password);
+        $social = SocialAccount::firstOrFail();
+        $this->browser('DELETE', '/api/v1/users/me/social-accounts/'.$social->id)->assertNoContent();
+        $this->browser('PATCH', '/api/v1/users/me', ['name' => 'Updated Person', 'birthday' => '1995-05-20'])->assertNoContent();
+
+        $updatedEmail = 'updated@example.test';
+        $this->browser('PUT', '/api/v1/users/me/email', ['email' => $updatedEmail])->assertNoContent();
+        $this->browser('GET', '/api/v1/auth/me')->assertUnauthorized();
+        $this->loginWith($updatedEmail, $password);
+        $user = User::findOrFail($actor);
+        self::assertNull($user->email_verified_at);
+        $signed = URL::temporarySignedRoute('identity.email.verify', now()->addMinutes(5), [
+            'id' => $actor, 'hash' => sha1($user->email),
+        ]);
+        $verification = parse_url($signed);
+        $this->browser('GET', $verification['path'].'?'.$verification['query'])->assertNoContent();
+        $this->browser('DELETE', '/api/v1/users/me')->assertNoContent();
+        self::assertTrue($user->fresh()->trashed());
+        $this->browser('GET', '/api/v1/auth/me')->assertUnauthorized();
+
+        $token = $this->app->make(RestorationTokenRepository::class)->create($user->fresh());
+        $nextPassword = bin2hex(random_bytes(24));
+        $this->bootstrapBrowser();
+        $this->browser('POST', '/api/v1/auth/account/restore', [
+            'email' => $updatedEmail, 'token' => $token, 'password' => $nextPassword, 'password_confirmation' => $nextPassword,
+        ])->assertNoContent();
+        $this->browser('GET', '/api/v1/auth/me')->assertUnauthorized();
+        $this->browser('POST', '/api/v1/auth/login', ['email' => $updatedEmail, 'password' => $nextPassword])->assertNoContent();
+        $this->browser('GET', '/api/v1/auth/me')->assertOk()
+            ->assertJsonPath('data.id', $actor)->assertJsonPath('data.email_verified', true);
+        self::assertSame(1, User::withTrashed()->count());
+        self::assertSame(0, SocialAccount::count());
+        self::assertSame('1995-05-20', $user->fresh()->birthday->format('Y-m-d'));
+    }
+
     private function confirmMailbox(string $email): void
     {
         $this->startPendingRegistration();
@@ -207,6 +261,12 @@ final class BrowserMailboxEnrollmentTest extends BrowserTestCase
     private function profile(string $email): array
     {
         return ['name' => 'Selected Person', 'username' => 'selected_person', 'email' => $email];
+    }
+
+    private function loginWith(string $email, string $password): void
+    {
+        $this->bootstrapBrowser();
+        $this->browser('POST', '/api/v1/auth/login', ['email' => $email, 'password' => $password])->assertNoContent();
     }
 
     private function startPendingRegistration(): void

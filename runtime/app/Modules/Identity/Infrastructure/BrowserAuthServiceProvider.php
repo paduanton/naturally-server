@@ -79,6 +79,10 @@ final class BrowserAuthServiceProvider extends ServiceProvider
                 ];
             });
             $limiter->for('identity-email-change', static fn (Request $request) => Limit::perMinute(5)->by(hash_hmac('sha256', 'email-change|'.$request->user()->getAuthIdentifier().'|'.$request->ip(), config('app.key'))));
+            $limiter->for('identity-password-establish', static fn (Request $request) => [
+                Limit::perMinute(10)->by(hash_hmac('sha256', 'password-establish-actor|'.$request->user()->getAuthIdentifier(), config('app.key'))),
+                Limit::perMinute(30)->by(hash_hmac('sha256', 'password-establish-ip|'.$request->ip(), config('app.key'))),
+            ]);
             $limiter->for('identity-mailbox-send', static fn (Request $request) => [
                 Limit::perMinute(3)->by(hash_hmac('sha256', 'mailbox-session|'.$request->session()->getId(), config('app.key'))),
                 Limit::perMinute(5)->by(hash_hmac('sha256', 'mailbox-ip|'.$request->ip(), config('app.key'))),
