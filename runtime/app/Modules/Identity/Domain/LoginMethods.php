@@ -6,6 +6,13 @@ namespace App\Modules\Identity\Domain;
 
 final class LoginMethods
 {
+    public static function assertSocialRestorationAllowed(bool $deleted, bool $hasLocalPassword): void
+    {
+        if (!$deleted || $hasLocalPassword) {
+            throw new \DomainException('Social restoration is unavailable.');
+        }
+    }
+
     public static function assertLocalCreationAllowed(bool $hasLocalPassword, bool $verifiedMailbox): void
     {
         if ($hasLocalPassword || !$verifiedMailbox) {

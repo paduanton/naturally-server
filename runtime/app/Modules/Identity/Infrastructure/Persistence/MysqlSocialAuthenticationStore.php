@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Infrastructure\Persistence;
 
 use App\Modules\Identity\Application\OAuthDenied;
+use App\Modules\Identity\Application\SocialAccountDeleted;
 use App\Modules\Identity\Application\SessionActor;
 use App\Modules\Identity\Application\SocialAuthenticationStore;
 use App\Modules\Identity\Application\SocialSignInData;
@@ -29,12 +30,17 @@ final class MysqlSocialAuthenticationStore implements SocialAuthenticationStore
                 return null;
             }
 
-            $user = User::query()->lockForUpdate()->find($candidate->user_id);
+            $user = User::withTrashed()->lockForUpdate()->find($candidate->user_id);
             if ($user === null) {
                 throw new OAuthDenied();
             }
 
-            return new SocialSignInData($user->id, $this->ownedMethod($user->id, $identity));
+            $method = $this->ownedMethod($user->id, $identity);
+            if ($user->trashed()) {
+                throw new SocialAccountDeleted();
+            }
+
+            return new SocialSignInData($user->id, $method);
         }, 3);
     }
 

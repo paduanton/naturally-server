@@ -13,6 +13,7 @@ use App\Modules\Identity\Application\OAuthDenied;
 use App\Modules\Identity\Application\OAuthLinkConflict;
 use App\Modules\Identity\Application\OAuthResult;
 use App\Modules\Identity\Application\OAuthUnavailable;
+use App\Modules\Identity\Application\SocialAccountDeleted;
 use App\Modules\Identity\Application\SocialAuthenticationStore;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +33,11 @@ final readonly class OAuthController
     public function login(OAuthStartRequest $request, string $provider): JsonResponse
     {
         return $this->start($request, $provider, 'login');
+    }
+
+    public function restore(OAuthStartRequest $request, string $provider): JsonResponse
+    {
+        return $this->start($request, $provider, 'restore');
     }
 
     public function link(OAuthStartRequest $request, string $provider): JsonResponse
@@ -121,14 +127,14 @@ final readonly class OAuthController
     {
         try {
             return $action();
+        } catch (OAuthLinkConflict|SocialAccountDeleted|\DomainException) {
+            abort(409);
         } catch (OAuthDenied|InactiveSession) {
             throw new AuthenticationException();
         } catch (OAuthUnavailable) {
             abort(503);
         } catch (OAuthConfirmationRequired) {
             abort(423);
-        } catch (OAuthLinkConflict) {
-            abort(409);
         }
     }
 }

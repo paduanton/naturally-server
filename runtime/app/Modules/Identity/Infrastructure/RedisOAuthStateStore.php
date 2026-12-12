@@ -116,7 +116,7 @@ final readonly class RedisOAuthStateStore implements OAuthStateStore
         OAuthPurpose $purpose,
         #[\SensitiveParameter] ?string $verifier,
     ): bool {
-        if (($purpose === OAuthPurpose::Login) !== ($context->actorId === null)) {
+        if (in_array($purpose, [OAuthPurpose::Login, OAuthPurpose::Restore], true) !== ($context->actorId === null)) {
             return false;
         }
 

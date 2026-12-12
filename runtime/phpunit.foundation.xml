@@ -68,6 +68,9 @@
             <file>tests/Integration/MailboxDeliveryTest.php</file>
             <file>tests/Integration/BrowserMailboxEnrollmentTest.php</file>
             <file>tests/Integration/BrowserLocalPasswordTest.php</file>
+            <file>tests/Integration/BrowserSocialRestorationTest.php</file>
+            <file>tests/Integration/SocialConcurrencyTest.php</file>
+            <file>tests/Integration/SocialRestorationTest.php</file>
             <file>tests/Integration/LocalPasswordEstablishmentTest.php</file>
             <file>tests/Integration/SocialFlowTest.php</file>
             <file>tests/Integration/BrowserOAuthTest.php</file>

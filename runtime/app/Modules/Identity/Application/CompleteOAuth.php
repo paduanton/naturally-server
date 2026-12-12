@@ -16,6 +16,7 @@ final readonly class CompleteOAuth
         private OAuthFlowPolicy $policy,
         private SocialAuthenticationStore $accounts,
         private LinkSocialAccount $links,
+        private RestoreSocialAccount $restoration,
     ) {}
 
     public function handle(
@@ -44,6 +45,11 @@ final readonly class CompleteOAuth
             throw new OAuthDenied();
         }
 
+        if ($pending->purpose === OAuthPurpose::Restore) {
+            $restored = $this->restoration->handle($identity);
+
+            return new OAuthResult(OAuthPurpose::Restore, $restored->actorId, $restored->methodId);
+        }
         if ($actor === null) {
             $match = $this->accounts->actorForIdentity($identity);
 

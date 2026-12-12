@@ -39,6 +39,10 @@ Route::prefix('api/v1/auth')->middleware('identity.browser')->group(static funct
     Route::post('social/registration', [SocialRegistrationController::class, 'store'])
         ->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-registration'])
         ->block(20, 3)->name('identity.social.registration.store');
+    Route::post('social/{provider}/restoration', [OAuthController::class, 'restore'])
+        ->where('provider', 'google|facebook|x')
+        ->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-oauth-start'])
+        ->name('identity.social.restore');
     Route::post('social/{provider}/authorization', [OAuthController::class, 'login'])
         ->where('provider', 'google|facebook|x')
         ->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-oauth-start'])

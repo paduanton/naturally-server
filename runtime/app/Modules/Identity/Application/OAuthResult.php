@@ -23,7 +23,7 @@ final readonly class OAuthResult
 
     public function isLogin(): bool
     {
-        return $this->purpose === OAuthPurpose::Login;
+        return in_array($this->purpose, [OAuthPurpose::Login, OAuthPurpose::Restore], true);
     }
 
     public function isConfirmation(): bool

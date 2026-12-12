@@ -12,9 +12,11 @@ use App\Modules\Identity\Application\OAuthFlowPolicy;
 use App\Modules\Identity\Application\OAuthProvider;
 use App\Modules\Identity\Application\SocialAuthenticationStore;
 use App\Modules\Identity\Application\SocialRegistrationStore;
+use App\Modules\Identity\Application\SocialRestoration;
 use App\Modules\Identity\Infrastructure\Persistence\MysqlLocalPasswordEstablishment;
 use App\Modules\Identity\Infrastructure\Persistence\MysqlSocialAuthenticationStore;
 use App\Modules\Identity\Infrastructure\Persistence\MysqlSocialRegistrationStore;
+use App\Modules\Identity\Infrastructure\Persistence\MysqlSocialRestoration;
 use App\Shared\Infrastructure\RuntimeConfiguration;
 use GuzzleHttp\Client;
 use Illuminate\Support\ServiceProvider;
@@ -25,6 +27,7 @@ final class IdentityServiceProvider extends ServiceProvider
     {
         $this->app->bind(OAuthClock::class, FrameworkOAuthClock::class);
         $this->app->bind(LocalPasswordEstablishment::class, MysqlLocalPasswordEstablishment::class);
+        $this->app->bind(SocialRestoration::class, MysqlSocialRestoration::class);
         $this->app->bind(EnrollmentChallenges::class, RedisEnrollmentChallenges::class);
         $this->app->bind(MailboxVerificationDelivery::class, NativeMailboxVerificationDelivery::class);
         $this->app->bind(SocialAuthenticationStore::class, MysqlSocialAuthenticationStore::class);

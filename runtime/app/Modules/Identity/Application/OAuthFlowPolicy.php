@@ -16,7 +16,7 @@ final readonly class OAuthFlowPolicy
 
     public function authorize(OAuthContext $context, OAuthPurpose $purpose): ?SessionActor
     {
-        if (($purpose === OAuthPurpose::Login) !== ($context->actorId === null)) {
+        if (in_array($purpose, [OAuthPurpose::Login, OAuthPurpose::Restore], true) !== ($context->actorId === null)) {
             throw new OAuthDenied();
         }
         if ($context->actorId === null) {
