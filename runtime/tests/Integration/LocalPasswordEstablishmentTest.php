@@ -63,8 +63,27 @@ final class LocalPasswordEstablishmentTest extends DatabaseTestCase
     }
     public function testExpiredFutureAndMissingConfirmationAreDeniedByApplication(): void
     {
-        [$user,$method,$actor]=$this->account();$now=Date::now()->getTimestamp();
-        foreach([null,$now-900,$now+1]as$timestamp){try{$this->app->make(EstablishLocalPassword::class)->handle(new SocialCredentialProof($actor,$method->id,$timestamp),bin2hex(random_bytes(24)));self::fail('Invalid confirmation accepted.');}catch(OAuthDenied){self::assertNull($user->fresh()->password);}}
+        $now = Date::now();
+        Date::setTestNow($now);
+
+        try {
+            [$user, $method, $actor] = $this->account();
+            $timestamp = $now->getTimestamp();
+
+            foreach ([null, $timestamp - 900, $timestamp + 1] as $confirmedAt) {
+                try {
+                    $this->app->make(EstablishLocalPassword::class)->handle(
+                        new SocialCredentialProof($actor, $method->id, $confirmedAt),
+                        bin2hex(random_bytes(24)),
+                    );
+                    self::fail('Invalid confirmation accepted.');
+                } catch (OAuthDenied) {
+                    self::assertNull($user->fresh()->password);
+                }
+            }
+        } finally {
+            Date::setTestNow();
+        }
     }
     public function testRevokedAndForeignSessionsAreDenied(): void
     {
