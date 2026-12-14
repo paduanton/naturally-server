@@ -63,8 +63,9 @@ final class SocialiteProviderTest extends TestCase
     }
 
     #[DataProvider('providers')]
-    public function test_builds_stateful_authorization_and_exchanges_the_proof(SocialProvider $provider, string $host, string $profileHost): void
+    public function test_builds_stateful_authorization_and_exchanges_the_proof(string $providerName, string $host, string $profileHost): void
     {
+        $provider = SocialProvider::from($providerName);
         $access = bin2hex(random_bytes(24));
         $refresh = bin2hex(random_bytes(24));
         $claims = match ($provider) {
@@ -134,9 +135,9 @@ final class SocialiteProviderTest extends TestCase
 
     public static function providers(): iterable
     {
-        yield 'Google' => [SocialProvider::Google, 'accounts.google.com', 'www.googleapis.com'];
-        yield 'Facebook' => [SocialProvider::Facebook, 'www.facebook.com', 'graph.facebook.com'];
-        yield 'X' => [SocialProvider::X, 'x.com', 'api.x.com'];
+        yield 'Google' => ['google', 'accounts.google.com', 'www.googleapis.com'];
+        yield 'Facebook' => ['facebook', 'www.facebook.com', 'graph.facebook.com'];
+        yield 'X' => ['x', 'x.com', 'api.x.com'];
     }
 
     #[DataProvider('googleMailboxClaims')]

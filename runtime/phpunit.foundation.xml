@@ -74,6 +74,8 @@
             <file>tests/Integration/LocalPasswordEstablishmentTest.php</file>
             <file>tests/Integration/SocialFlowTest.php</file>
             <file>tests/Integration/BrowserOAuthTest.php</file>
+            <file>tests/Integration/OAuthCallbackBoundaryTest.php</file>
+            <file>tests/Integration/SharedBrowserSessionTest.php</file>
             <file>tests/Integration/BrowserPhoneContactsTest.php</file>
             <file>tests/Integration/BrowserPhoneChangeTest.php</file>
             <file>tests/Integration/BrowserTransportTest.php</file>

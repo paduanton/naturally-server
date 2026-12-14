@@ -133,6 +133,9 @@ final readonly class RedisOAuthStateStore implements OAuthStateStore
     private function binding(OAuthContext $context, SocialProvider $provider): string
     {
         $identity = $provider->value.'|'.$context->sessionId().'|'.($context->actorId ?? 'guest');
+        if ($context->actorId === null && $context->guestBinding() !== null) {
+            $identity .= '|'.$context->guestBinding();
+        }
 
         return hash_hmac('sha256', 'identity:oauth:binding:'.$identity, config('app.key'));
     }

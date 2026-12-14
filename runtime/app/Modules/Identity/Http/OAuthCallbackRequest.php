@@ -17,15 +17,20 @@ final class OAuthCallbackRequest extends FormRequest
     public function validationData(): array
     {
         $raw = (string) $this->server('QUERY_STRING', '');
-        abort_if(strlen($raw) > 16384, 400);
+        abort_if(strlen($raw) > 16384 || preg_match('/%(?![0-9a-f]{2})/i', $raw) === 1, 400);
         $seen = [];
+        $callback = $this->query->all();
         foreach ($raw === '' ? [] : explode('&', $raw) as $pair) {
             // PHP collapses repeated parameters when it builds the query bag.
-            $key = explode('[', urldecode(explode('=', $pair, 2)[0]), 2)[0];
+            [$encodedKey, $value] = array_pad(explode('=', $pair, 2), 2, '');
+            $name = urldecode($encodedKey);
+            $key = explode('[', $name, 2)[0];
             abort_if(preg_match('/\A[a-z_]+\z/D', $key) !== 1 || isset($seen[$key]), 400);
             $seen[$key] = true;
+            if ($name === $key) {
+                $callback[$key] = urldecode($value);
+            }
         }
-        $callback = $this->query->all();
         abort_if(array_key_exists('code', $callback) && array_key_exists('error', $callback), 400);
 
         return ['callback' => $callback];
@@ -36,7 +41,7 @@ final class OAuthCallbackRequest extends FormRequest
         return [
             'callback' => ['required', 'array:state,code,error,error_description,scope,authuser,prompt,hd,error_reason,error_code'],
             'callback.state' => ['required', 'string', 'regex:/\A[A-Za-z0-9_-]{32,128}\z/D'],
-            'callback.code' => ['required_without:callback.error', 'string', 'max:4096'],
+            'callback.code' => ['required_without:callback.error', 'string', 'max:4096', 'regex:/\A[\x20-\x7e]+\z/D'],
             'callback.error' => ['sometimes', 'required', 'string', 'max:128'],
             'callback.error_description' => ['sometimes', 'string', 'max:1024'],
             'callback.scope' => ['sometimes', 'string', 'max:4096'],

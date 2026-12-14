@@ -81,6 +81,20 @@ final class BrowserOAuthTest extends BrowserTestCase
         $this->browser('GET', '/api/v1/auth/me')->assertUnauthorized();
     }
 
+    public function test_pending_oauth_state_cannot_survive_guest_cancellation(): void
+    {
+        $this->linkedUser();
+        $this->bootstrapBrowser();
+        $state = $this->start();
+        $guestCookies = $this->browserCookies;
+        $this->browser('DELETE', '/api/v1/auth/social/registration')->assertNoContent();
+        $this->followOAuthCallback($state)->assertUnauthorized();
+        $this->browserCookies = $guestCookies;
+        $this->followOAuthCallback($state)->assertUnauthorized();
+        self::assertSame(0, $this->provider->exchanges);
+        $this->browser('GET', '/api/v1/auth/me')->assertUnauthorized();
+    }
+
     public function test_link_requires_session_csrf_and_recent_authentication(): void
     {
         $this->bootstrapBrowser();

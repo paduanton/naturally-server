@@ -20,6 +20,7 @@ final class ProblemDetailsRenderer
             $exception instanceof HttpExceptionInterface => $exception->getStatusCode(),
             $exception instanceof ValidationException => 422,
             $exception instanceof AuthenticationException => 401,
+            $exception instanceof \Illuminate\Contracts\Cache\LockTimeoutException => 503,
             default => 500,
         };
         $headers = $exception instanceof HttpExceptionInterface ? $exception->getHeaders() : [];

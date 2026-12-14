@@ -23,6 +23,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class OAuthController
 {
+    private const string GUEST_BINDING = '_identity_oauth_guest_binding';
+
     public function __construct(
         private BeginOAuth $begin,
         private CompleteOAuth $complete,
@@ -52,6 +54,9 @@ final readonly class OAuthController
 
     private function start(Request $request, string $provider, string $purpose): JsonResponse
     {
+        if ($request->user('web') === null && !$request->session()->has(self::GUEST_BINDING)) {
+            $request->session()->put(self::GUEST_BINDING, bin2hex(random_bytes(32)));
+        }
         $authorization = $this->execute(fn () => $this->begin->handle($this->context($request), $provider, $purpose));
         return new JsonResponse(['data' => ['authorization_url' => $authorization->url()]]);
     }
@@ -118,9 +123,10 @@ final readonly class OAuthController
     {
         $confirmedAt = $request->session()->get('auth.password_confirmed_at');
         $actor = $request->user('web')?->getAuthIdentifier();
+        $binding = $actor === null ? $request->session()->get(self::GUEST_BINDING) : null;
 
         return new OAuthContext($request->session()->getId(), $actor === null ? null : (int) $actor,
-            is_int($confirmedAt) ? $confirmedAt : null);
+            is_int($confirmedAt) ? $confirmedAt : null, is_string($binding) ? $binding : null);
     }
 
     private function execute(callable $action): mixed
