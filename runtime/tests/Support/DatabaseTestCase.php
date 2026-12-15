@@ -30,9 +30,9 @@ abstract class DatabaseTestCase extends TestCase
 
     protected function createUserId(): int
     {
-        $suffix = bin2hex(random_bytes(12));
+        $suffix = bin2hex(random_bytes(8));
         return $this->database->connection()->table('users')->insertGetId([
-            'name' => 'Synthetic '.$suffix, 'username' => 'user_'.$suffix,
+            'name' => 'Synthetic '.$suffix, 'username' => 'user'.$suffix,
             'email' => $suffix.'@example.test',
         ]);
     }

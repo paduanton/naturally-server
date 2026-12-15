@@ -14,10 +14,10 @@ final class UserFactory extends Factory
 
     public function definition(): array
     {
-        $suffix = bin2hex(random_bytes(12));
+        $suffix = bin2hex(random_bytes(8));
         return [
             'name' => 'Synthetic '.$suffix,
-            'username' => 'user_'.$suffix,
+            'username' => 'user'.$suffix,
             'email' => 'user_'.$suffix.'@example.test',
             // Generated per account, in memory; the model hashes before persistence.
             'password' => bin2hex(random_bytes(32)),

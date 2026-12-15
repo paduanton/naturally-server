@@ -93,6 +93,12 @@ final class BrowserAuthServiceProvider extends ServiceProvider
                 Limit::perMinute(10)->by(hash_hmac('sha256', 'mailbox-confirm-session|'.$request->session()->getId(), config('app.key'))),
                 Limit::perMinute(30)->by(hash_hmac('sha256', 'mailbox-confirm-ip|'.$request->ip(), config('app.key'))),
             ]);
+            $limiter->for('identity-public-profile', static fn (Request $request) => Limit::perMinute(120)
+                ->by(hash_hmac('sha256', 'public-profile-ip|'.$request->ip(), config('app.key'))));
+            $limiter->for('identity-directory', static fn (Request $request) => [
+                Limit::perMinute(60)->by(hash_hmac('sha256', 'directory-actor|'.$request->user()->getAuthIdentifier(), config('app.key'))),
+                Limit::perMinute(120)->by(hash_hmac('sha256', 'directory-ip|'.$request->ip(), config('app.key'))),
+            ]);
             $limiter->for('identity-login', static function (Request $request): array {
                 $identity = app(LoginThrottleIdentity::class)->forIdentifier($request->input('login', $request->input('email')));
                 return [

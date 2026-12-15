@@ -52,6 +52,14 @@
             <file>tests/Integration/LocalPasswordEstablishmentTest.php</file>
             <file>tests/Integration/SocialFlowTest.php</file>
             <file>tests/Integration/BrowserOAuthTest.php</file>
+            <file>tests/Integration/DirectoryAuthorizationTest.php</file>
+            <file>tests/Integration/DirectoryEndpointTest.php</file>
+            <file>tests/Integration/DirectoryQueryBoundaryTest.php</file>
+            <file>tests/Integration/IdentityFixtureContractTest.php</file>
+            <file>tests/Integration/ProfileVisibilityLifecycleTest.php</file>
+            <file>tests/Integration/PublicAccountReadsTest.php</file>
+            <file>tests/Integration/PublicProfileEndpointTest.php</file>
+            <file>tests/Integration/PublicReadBudgetsTest.php</file>
             <file>tests/Integration/OAuthCallbackBoundaryTest.php</file>
             <file>tests/Integration/SharedBrowserSessionTest.php</file>
             <file>tests/Integration/BrowserPhoneContactsTest.php</file>

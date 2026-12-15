@@ -75,3 +75,12 @@ Route::prefix('api/v1/auth')->middleware('identity.browser')->group(static funct
     Route::post('register', [\Laravel\Fortify\Http\Controllers\RegisteredUserController::class, 'store'])->middleware([\App\Modules\Identity\Http\Middleware\RequireGuest::class, 'identity.throttle:identity-registration'])->name('identity.register');
     Route::post('login', [\Laravel\Fortify\Http\Controllers\AuthenticatedSessionController::class, 'store'])->middleware([\App\Modules\Identity\Http\Middleware\RequireGuest::class, 'identity.throttle:identity-login'])->name('identity.login');
 });
+
+Route::get('api/v1/users/{username}', PublicProfile::class)
+    ->where('username', '[A-Za-z0-9._]{4,20}')
+    ->middleware([Middleware\BrowserBoundary::class, 'identity.throttle:identity-public-profile'])
+    ->name('identity.users.profile');
+
+Route::get('api/v1/users', DirectoryController::class)
+    ->middleware(['identity.browser', 'auth:web', 'identity.throttle:identity-directory'])
+    ->name('identity.users.index');

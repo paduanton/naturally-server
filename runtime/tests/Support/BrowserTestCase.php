@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Modules\Identity\Http\Middleware\FailClosedThrottle;
+use Illuminate\Http\Request;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 abstract class BrowserTestCase extends DatabaseTestCase
 {
@@ -36,5 +39,15 @@ abstract class BrowserTestCase extends DatabaseTestCase
     protected function bootstrapBrowser(): void
     {
         $this->browser('GET', '/api/v1/auth/csrf-cookie')->assertNoContent();
+    }
+
+    protected function consumeRateLimit(string $name, int $attempts, ?Request $request = null): void
+    {
+        // Use the real Redis-backed middleware without running every request through the full HTTP kernel.
+        $request ??= $this->app->make('request');
+        $middleware = $this->app->make(FailClosedThrottle::class);
+        for ($attempt = 0; $attempt < $attempts; $attempt++) {
+            $middleware->handle($request, static fn () => new Response(), $name);
+        }
     }
 }

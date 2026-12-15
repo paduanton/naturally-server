@@ -20,6 +20,8 @@
             <file>tests/Unit/PhoneNumberCastTest.php</file>
             <file>tests/Unit/CredentialValuesTest.php</file>
             <file>tests/Unit/SocialIdentityTest.php</file>
+            <file>tests/Unit/DirectorySearchTest.php</file>
+            <file>tests/Unit/DirectoryWindowTest.php</file>
             <file>tests/Unit/EnrollmentValuesTest.php</file>
             <file>tests/Unit/DisplayNameTest.php</file>
             <file>tests/Unit/BirthDateTest.php</file>
