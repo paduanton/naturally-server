@@ -73,11 +73,17 @@ final class BrowserEmailVerificationTest extends BrowserTestCase
     private function path(): string
     {
         $messages = $this->app->make('mail.manager')->mailer()->getSymfonyTransport()->messages();
-        self::assertCount(1, $messages);
-        $html = $messages->first()->getOriginalMessage()->getHtmlBody();
-        preg_match('~https://naturally\.test/api/v1/auth/email/verify/[^"<>\s]+~', $html, $matches);
-        self::assertTrue(isset($matches[0]), 'Signed verification link missing.');
-        $parts = parse_url(html_entity_decode($matches[0]));
+        $links = [];
+        foreach ($messages as $message) {
+            preg_match_all(
+                '~https://naturally\.test/api/v1/auth/email/verify/[^"<>\s]+~',
+                $message->getOriginalMessage()->getHtmlBody() ?? '',
+                $matches,
+            );
+            array_push($links, ...array_unique($matches[0]));
+        }
+        self::assertCount(1, $links, 'Expected exactly one signed verification link.');
+        $parts = parse_url(html_entity_decode($links[0]));
         return $parts['path'].'?'.$parts['query'];
     }
 

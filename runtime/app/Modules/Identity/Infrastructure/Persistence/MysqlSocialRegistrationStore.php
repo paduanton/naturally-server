@@ -8,16 +8,20 @@ use App\Modules\Identity\Application\RegistrationConflict;
 use App\Modules\Identity\Application\SocialRegistrationStore;
 use App\Modules\Identity\Application\SocialSignInData;
 use App\Modules\Identity\Domain\VerifiedSocialRegistration;
+use App\Modules\Identity\Application\AccountNotices;
+use App\Modules\Identity\Application\AccountNoticeKind;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
 final class MysqlSocialRegistrationStore implements SocialRegistrationStore
 {
+    public function __construct(private readonly AccountNotices $notices) {}
+
     public function register(#[\SensitiveParameter] VerifiedSocialRegistration $registration): SocialSignInData
     {
         try {
-            return DB::transaction(static function () use ($registration): SocialSignInData {
+            return DB::transaction(function () use ($registration): SocialSignInData {
                 $user = new User();
                 $user->forceFill([
                     'name' => $registration->name->value,
@@ -33,6 +37,8 @@ final class MysqlSocialRegistrationStore implements SocialRegistrationStore
                     'provider' => $registration->identity->provider->value,
                     'provider_user_id' => $registration->identity->subject(),
                 ])->save();
+
+                $this->notices->afterCommit(AccountNoticeKind::Welcome, $registration->email);
 
                 return new SocialSignInData($user->id, $method->id);
             }, 3);

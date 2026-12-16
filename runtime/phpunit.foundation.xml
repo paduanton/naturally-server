@@ -31,6 +31,9 @@
             <file>tests/Integration/RuntimeEnvironmentTest.php</file>
             <file>tests/Integration/RuntimeBootstrapTest.php</file>
             <file>tests/Integration/IdentityContractTest.php</file>
+            <file>tests/Integration/AccountNoticeDeliveryTest.php</file>
+            <file>tests/Integration/RegistrationNoticeTest.php</file>
+            <file>tests/Integration/SocialRegistrationNoticeTest.php</file>
         </testsuite>
         <testsuite name="Architecture">
             <file>tests/Architecture/ModuleArchitectureTest.php</file>
