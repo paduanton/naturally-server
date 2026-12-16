@@ -103,6 +103,8 @@
             <file>tests/Integration/SocialRestorationNoticeTest.php</file>
             <file>tests/Integration/EmailChangeNoticeTest.php</file>
             <file>tests/Integration/AccountNoticeJourneyTest.php</file>
+            <file>tests/Integration/SessionAuthorizationTest.php</file>
+            <file>tests/Integration/PublicAuthorsTest.php</file>
             <file>tests/Integration/SocialiteProviderTest.php</file>
         </testsuite>
     </testsuites>

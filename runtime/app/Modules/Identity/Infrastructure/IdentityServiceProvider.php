@@ -27,6 +27,9 @@ final class IdentityServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(\App\Modules\Identity\Application\ActiveAccountLock::class, Persistence\MysqlActiveAccountLock::class);
+        $this->app->bind(\App\Modules\Identity\Application\PublicAuthorReader::class, \App\Modules\Identity\Infrastructure\Persistence\MysqlPublicAuthorReader::class);
+        $this->app->bind(\App\Modules\Identity\Application\SessionAuthorization::class, \App\Modules\Identity\Infrastructure\Persistence\MysqlSessionAuthorization::class);
         $this->app->bind(\App\Modules\Identity\Application\AccountNotices::class, NativeAccountNotices::class);
         $this->app->bind(OAuthClock::class, FrameworkOAuthClock::class);
         $this->app->bind(LocalPasswordEstablishment::class, MysqlLocalPasswordEstablishment::class);

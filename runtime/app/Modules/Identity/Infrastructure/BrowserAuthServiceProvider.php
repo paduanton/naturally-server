@@ -81,10 +81,6 @@ final class BrowserAuthServiceProvider extends ServiceProvider
                 ];
             });
             $limiter->for('identity-email-change', static fn (Request $request) => Limit::perMinute(5)->by(hash_hmac('sha256', 'email-change|'.$request->user()->getAuthIdentifier().'|'.$request->ip(), config('app.key'))));
-            $limiter->for('identity-password-establish', static fn (Request $request) => [
-                Limit::perMinute(10)->by(hash_hmac('sha256', 'password-establish-actor|'.$request->user()->getAuthIdentifier(), config('app.key'))),
-                Limit::perMinute(30)->by(hash_hmac('sha256', 'password-establish-ip|'.$request->ip(), config('app.key'))),
-            ]);
             $limiter->for('identity-mailbox-send', static fn (Request $request) => [
                 Limit::perMinute(3)->by(hash_hmac('sha256', 'mailbox-session|'.$request->session()->getId(), config('app.key'))),
                 Limit::perMinute(5)->by(hash_hmac('sha256', 'mailbox-ip|'.$request->ip(), config('app.key'))),
@@ -93,11 +89,15 @@ final class BrowserAuthServiceProvider extends ServiceProvider
                 Limit::perMinute(10)->by(hash_hmac('sha256', 'mailbox-confirm-session|'.$request->session()->getId(), config('app.key'))),
                 Limit::perMinute(30)->by(hash_hmac('sha256', 'mailbox-confirm-ip|'.$request->ip(), config('app.key'))),
             ]);
+            $limiter->for('identity-password-establish', static fn (Request $request) => [
+                Limit::perMinute(10)->by(hash_hmac('sha256', 'password-establish-actor|'.$request->user()->getAuthIdentifier(), config('app.key'))),
+                Limit::perMinute(30)->by(hash_hmac('sha256', 'password-establish-ip|'.$request->ip(), config('app.key'))),
+            ]);
             $limiter->for('identity-public-profile', static fn (Request $request) => Limit::perMinute(120)
-                ->by(hash_hmac('sha256', 'public-profile-ip|'.$request->ip(), config('app.key'))));
+                ->by(hash_hmac('sha256','public-profile-ip|'.$request->ip(),config('app.key'))));
             $limiter->for('identity-directory', static fn (Request $request) => [
-                Limit::perMinute(60)->by(hash_hmac('sha256', 'directory-actor|'.$request->user()->getAuthIdentifier(), config('app.key'))),
-                Limit::perMinute(120)->by(hash_hmac('sha256', 'directory-ip|'.$request->ip(), config('app.key'))),
+                Limit::perMinute(60)->by(hash_hmac('sha256','directory-actor|'.$request->user()->getAuthIdentifier(),config('app.key'))),
+                Limit::perMinute(120)->by(hash_hmac('sha256','directory-ip|'.$request->ip(),config('app.key'))),
             ]);
             $limiter->for('identity-login', static function (Request $request): array {
                 $identity = app(LoginThrottleIdentity::class)->forIdentifier($request->input('login', $request->input('email')));
@@ -125,6 +125,7 @@ final class BrowserAuthServiceProvider extends ServiceProvider
         });
         $router = $this->app->make('router');
         $router->aliasMiddleware('identity.throttle', IdentityHttp\Middleware\FailClosedThrottle::class);
+        $router->aliasMiddleware('identity.boundary', IdentityHttp\Middleware\BrowserBoundary::class);
         $router->middlewareGroup('identity.browser', [
             IdentityHttp\Middleware\BrowserBoundary::class,
             \Illuminate\Cookie\Middleware\EncryptCookies::class,
