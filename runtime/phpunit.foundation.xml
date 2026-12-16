@@ -34,6 +34,13 @@
             <file>tests/Integration/AccountNoticeDeliveryTest.php</file>
             <file>tests/Integration/RegistrationNoticeTest.php</file>
             <file>tests/Integration/SocialRegistrationNoticeTest.php</file>
+            <file>tests/Integration/PasswordChangeNoticeTest.php</file>
+            <file>tests/Integration/RecoveryNoticeTest.php</file>
+            <file>tests/Integration/LocalPasswordNoticeTest.php</file>
+            <file>tests/Integration/RestorationNoticeTest.php</file>
+            <file>tests/Integration/SocialRestorationNoticeTest.php</file>
+            <file>tests/Integration/EmailChangeNoticeTest.php</file>
+            <file>tests/Integration/AccountNoticeJourneyTest.php</file>
         </testsuite>
         <testsuite name="Architecture">
             <file>tests/Architecture/ModuleArchitectureTest.php</file>

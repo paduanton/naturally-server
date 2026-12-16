@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration;
 
 use App\Modules\Identity\Infrastructure\Persistence\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\CoversDirectoryRecursively;
 use PHPUnit\Framework\Attributes\UsesDirectoryRecursively;
@@ -68,10 +69,14 @@ final class BrowserLoginTest extends BrowserTestCase
     public function testIpBudgetCannotBeBypassedByRotatingAccountNames(): void
     {
         $this->bootstrapBrowser();
-        for ($attempt = 0; $attempt < 30; $attempt++) {
-            $this->browser('POST', '/api/v1/auth/login', ['email' => bin2hex(random_bytes(8)).'@example.test', 'password' => bin2hex(random_bytes(24))])->assertUnprocessable();
+        $this->browser('POST', '/api/v1/auth/login', ['email' => bin2hex(random_bytes(8)).'@example.test', 'password' => bin2hex(random_bytes(24))])->assertUnprocessable();
+        for ($attempt = 1; $attempt < 30; $attempt++) {
+            $request = Request::create('/api/v1/auth/login', 'POST', [
+                'email' => bin2hex(random_bytes(8)).'@example.test',
+            ], server: ['REMOTE_ADDR' => $this->browserIp]);
+            $this->consumeRateLimit('identity-login', 1, $request);
         }
-        $this->browser('POST', '/api/v1/auth/login', ['email' => bin2hex(random_bytes(8)).'@example.test', 'password' => bin2hex(random_bytes(24))])->assertStatus(429);
+        $this->browser('POST', '/api/v1/auth/login', ['email' => bin2hex(random_bytes(8)).'@example.test', 'password' => bin2hex(random_bytes(24))])->assertStatus(429)->assertHeader('Retry-After');
     }
 
     public function testRealRedisConnectionFailureDoesNotAuthenticate(): void

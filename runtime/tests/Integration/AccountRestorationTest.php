@@ -50,7 +50,11 @@ final class AccountRestorationTest extends BrowserTestCase
         self::assertSame(0, $db->table('password_reset_tokens')->where('email', $user->email)->count());
         self::assertSame(0, $db->table('sessions')->where('user_id', $user->id)->count());
         self::assertNull($user->fresh()->email_verified_at);
-        self::assertCount(1, $this->app->make('mail.manager')->mailer()->getSymfonyTransport()->messages());
+        $messages = $this->app->make('mail.manager')->mailer()->getSymfonyTransport()->messages();
+        self::assertCount(2, $messages);
+        $subjects = $messages->map(static fn ($message) => $message->getOriginalMessage()->getSubject());
+        self::assertContains('Sua conta foi restaurada no Naturally', $subjects);
+        self::assertCount(2, $subjects->unique());
         $this->browser('GET', '/api/v1/auth/me')->assertUnauthorized();
         $this->browser('POST', '/api/v1/auth/account/restore', $this->input($user, $token, $next))->assertUnprocessable();
         $this->browser('POST', '/api/v1/auth/login', ['email' => $user->email, 'password' => $old])->assertUnprocessable();

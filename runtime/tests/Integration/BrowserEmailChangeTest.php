@@ -40,7 +40,7 @@ final class BrowserEmailChangeTest extends BrowserTestCase
         $this->browser('POST', '/api/v1/auth/login', ['email' => $old, 'password' => $password])->assertUnprocessable();
         $this->browser('POST', '/api/v1/auth/login', ['email' => 'new@example.test', 'password' => $password])->assertNoContent();
         $this->browser('GET', '/api/v1/auth/me')->assertJsonPath('data.email_verified', false);
-        self::assertCount(1, $this->app->make('mail.manager')->mailer()->getSymfonyTransport()->messages());
+        self::assertCount(2, $this->app->make('mail.manager')->mailer()->getSymfonyTransport()->messages());
     }
 
     public function testCsrfRecentProofAndFieldAllowlistProtectEmailChange(): void

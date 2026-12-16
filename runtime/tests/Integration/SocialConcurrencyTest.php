@@ -19,8 +19,8 @@ final class SocialConcurrencyTest extends DatabaseTestCase
   try{
    foreach($inputs as$i=>$input){$file=$directory.'/'.$i.'.json';file_put_contents($file,json_encode($input+['prefix'=>$db->getTablePrefix(),'barrier'=>$directory.'/ready'],JSON_THROW_ON_ERROR));chmod($file,0600);$process=new Process(['php',dirname(__DIR__).'/Support/social-worker.php',$file],dirname(__DIR__,2),timeout:25);$process->start();$workers[]=$process;}
    foreach($workers as$worker){while(!str_contains($worker->getOutput(),'WAITING')&&$worker->isRunning()){$worker->checkTimeout();usleep(10000);}self::assertTrue(str_contains($worker->getOutput(),'WAITING'),'Worker did not reach transaction barrier.');}
-   file_put_contents($directory.'/ready','1');chmod($directory.'/ready',0600);$accepted=0;
-   foreach($workers as$worker){$worker->wait();self::assertTrue($worker->isSuccessful(),'Social worker failed.');if(str_contains($worker->getOutput(),'ACCEPTED')){$accepted++;}}self::assertSame(1,$accepted);
+   file_put_contents($directory.'/ready','1');chmod($directory.'/ready',0600);$accepted=0;$delivered=0;
+   foreach($workers as$worker){$worker->wait();self::assertTrue($worker->isSuccessful(),'Social worker failed.');self::assertSame(1,preg_match('/^NOTICES ([0-9]+)$/m',$worker->getOutput(),$metric),'Worker notice metric missing.');$delivered+=(int)$metric[1];if(str_contains($worker->getOutput(),'ACCEPTED')){$accepted++;}}self::assertSame(1,$accepted);self::assertSame(in_array($inputs[0]['action'],['register','restore','establish'],true)?1:0,$delivered);
   }finally{foreach($workers as$worker){if($worker->isRunning()){$worker->stop();}}foreach(array_keys($inputs)as$i){$file=$directory.'/'.$i.'.json';if(is_file($file)){unlink($file);}}if(is_file($directory.'/ready')){unlink($directory.'/ready');}rmdir($directory);}
  }
  private function actor(bool $local=true):array {$u=User::factory()->create($local?[]:['password'=>null]);$sid=bin2hex(random_bytes(20));$this->database->connection()->table('sessions')->insert(['id'=>$sid,'user_id'=>$u->id,'payload'=>'','last_activity'=>time()]);return[$u,$sid];}

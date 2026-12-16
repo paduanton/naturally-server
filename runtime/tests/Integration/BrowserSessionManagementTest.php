@@ -130,7 +130,8 @@ final class BrowserSessionManagementTest extends BrowserTestCase
         $path = $this->path(bin2hex(random_bytes(32)));
         for ($actor = 0; $actor < 3; $actor++) {
             $this->login(User::factory()->create(['password' => $password]), $password);
-            for ($attempt = 0; $attempt < 10; $attempt++) { $this->browser('DELETE', $path)->assertNoContent(); }
+            $this->browser('DELETE', $path)->assertNoContent();
+            $this->consumeRateLimit('identity-session-change', 9);
         }
         $this->login(User::factory()->create(['password' => $password]), $password);
         $this->browser('DELETE', $path)->assertStatus(429);

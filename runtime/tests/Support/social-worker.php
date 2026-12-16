@@ -21,7 +21,7 @@ try {
   };
  }
  echo "ACCEPTED\n";
-
+    echo 'NOTICES '.\Illuminate\Support\Facades\Mail::sent(\App\Modules\Identity\Infrastructure\AccountNoticeMail::class)->count()."\n";
 }catch(\App\Modules\Identity\Application\OAuthDenied|\App\Modules\Identity\Application\InactiveSession|\App\Modules\Identity\Application\RegistrationConflict|\App\Modules\Identity\Application\SocialAccountRemovalConflict|\DomainException){echo "REJECTED\n";
-}
+    echo 'NOTICES '.\Illuminate\Support\Facades\Mail::sent(\App\Modules\Identity\Infrastructure\AccountNoticeMail::class)->count()."\n";}
 catch(Throwable){fwrite(STDERR,"Social operation failed.\n");exit(1);}

@@ -126,7 +126,8 @@ final class BrowserPhoneContactsTest extends BrowserTestCase
     {
         for ($account = 0; $account < 3; $account++) {
             $this->actor();
-            for ($i = 0; $i < 10; $i++) { $this->browser('DELETE', self::PATH.'/999999')->assertNoContent(); }
+            $this->browser('DELETE', self::PATH.'/999999')->assertNoContent();
+            $this->consumeRateLimit('identity-phone-change', 9);
         }
         $user = $this->actor();
         $this->browser('POST', self::PATH, $this->contact())->assertStatus(429);

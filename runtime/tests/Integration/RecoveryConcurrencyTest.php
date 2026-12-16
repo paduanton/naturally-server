@@ -45,12 +45,16 @@ final class RecoveryConcurrencyTest extends DatabaseTestCase
             }
             $db->commit();
             $accepted = 0;
+            $delivered = 0;
             foreach ($workers as $worker) {
                 $worker->wait();
                 self::assertTrue($worker->isSuccessful(), 'Recovery worker failed.');
+                self::assertSame(1,preg_match('/^NOTICES ([0-9]+)$/m',$worker->getOutput(),$metric),'Worker notice metric missing.');
+                $delivered += (int)$metric[1];
                 if (str_contains($worker->getOutput(), 'ACCEPTED')) { $accepted++; }
             }
             self::assertSame(1, $accepted);
+            self::assertSame(1, $delivered);
             $matches = array_filter($passwords, fn (string $password): bool => $this->app->make('hash')->check($password, $user->fresh()->password));
             self::assertCount(1, $matches);
             self::assertSame(0, $db->table('password_reset_tokens')->count());

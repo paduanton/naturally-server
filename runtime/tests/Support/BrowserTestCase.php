@@ -15,8 +15,9 @@ abstract class BrowserTestCase extends DatabaseTestCase
     protected array $browserCookies = [];
     protected ?string $browserIp = null;
 
-    protected function browser(string $method, string $path, array $data = [], array $server = [], bool $csrf = true): TestResponse
-    {
+    protected function browser(
+        string $method, string $path, array $data = [], array $server = [], bool $csrf = true, ?string $rawBody = null,
+    ): TestResponse {
         $this->app->make('auth')->forgetGuards();
         $this->app->make('auth')->shouldUse('web');
         $this->app->forgetInstance('auth.driver');
@@ -29,7 +30,8 @@ abstract class BrowserTestCase extends DatabaseTestCase
             $headers['HTTP_X_XSRF_TOKEN'] = urldecode($this->browserCookies['XSRF-TOKEN']);
         }
         $url = 'https://'.($server['HTTP_HOST'] ?? 'naturally.test').$path;
-        $response = $this->call($method, $url, [], $this->browserCookies, [], array_replace($headers, $server), json_encode($data, JSON_THROW_ON_ERROR));
+        $response = $this->call($method, $url, [], $this->browserCookies, [], array_replace($headers, $server),
+            $rawBody ?? json_encode($data, JSON_THROW_ON_ERROR));
         foreach ($response->headers->getCookies() as $cookie) {
             $this->browserCookies[$cookie->getName()] = $cookie->getValue();
         }

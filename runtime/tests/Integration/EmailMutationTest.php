@@ -40,7 +40,7 @@ final class EmailMutationTest extends BrowserTestCase
         self::assertNull($user->fresh()->email_verified_at);
         self::assertSame(0, $this->database->connection()->table('sessions')->where('user_id', $user->id)->count());
         self::assertSame(0, $this->database->connection()->table('password_reset_tokens')->where('email', $old)->count());
-        self::assertCount(1, $this->app->make('mail.manager')->mailer()->getSymfonyTransport()->messages());
+        self::assertCount(2, $this->app->make('mail.manager')->mailer()->getSymfonyTransport()->messages());
     }
 
     public function testUnchangedEmailKeepsVerificationAndSessionWithoutMail(): void

@@ -12,6 +12,7 @@ try {
     if (!$app->environment('testing')) { throw new RuntimeException(); }
     $app->make('config')->set('database.connections.mysql.prefix', $input['prefix']);
     $app->make('db')->purge('mysql');
+    \Illuminate\Support\Facades\Mail::fake();
     $announced = false;
     $app->make('db')->connection()->beforeExecuting(static function (string $query) use (&$announced): void {
         if (!$announced && str_contains(strtolower($query), 'for update') && str_contains($query, 'users')) {
@@ -22,8 +23,10 @@ try {
     });
     $app->make(\App\Modules\Identity\Application\ResetPassword::class)->handle(new \App\Modules\Identity\Application\PasswordResetInput($input['email'], $input['token'], $input['password']));
     echo "ACCEPTED\n";
+    echo 'NOTICES '.\Illuminate\Support\Facades\Mail::sent(\App\Modules\Identity\Infrastructure\AccountNoticeMail::class)->count()."\n";
 } catch (\App\Modules\Identity\Application\RecoveryDenied) {
     echo "REJECTED\n";
+    echo 'NOTICES '.\Illuminate\Support\Facades\Mail::sent(\App\Modules\Identity\Infrastructure\AccountNoticeMail::class)->count()."\n";
 } catch (Throwable) {
     fwrite(STDERR, "Recovery worker failed.\n");
     exit(1);
