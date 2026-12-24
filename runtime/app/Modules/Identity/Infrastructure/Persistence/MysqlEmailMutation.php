@@ -29,7 +29,11 @@ final class MysqlEmailMutation implements EmailMutation
                 if ($user->password === null) { throw new CredentialChangeDenied(); }
                 if ($user->email === $email->value) { return false; }
                 $old = $user->email;
-                $user->forceFill(['email' => $email->value, 'email_verified_at' => null])->save();
+                $user->forceFill([
+                    'email' => $email->value,
+                    'email_verified_at' => null,
+                    'email_verification_revision' => $user->email_verification_revision + 1,
+                ])->save();
                 DB::table('account_restoration_tokens')->whereIn('email', [$old, $email->value])->delete();
                 DB::table('password_reset_tokens')->where('email', $old)->delete();
                 DB::table('sessions')->where('user_id', $actorId)->delete();

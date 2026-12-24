@@ -8,6 +8,7 @@ use App\Modules\Identity\Infrastructure\Persistence\User;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\URL;
 use PHPUnit\Framework\Attributes\CoversDirectoryRecursively;
 use PHPUnit\Framework\Attributes\UsesDirectoryRecursively;
 use Tests\Support\BrowserTestCase;
@@ -25,9 +26,16 @@ final class BrowserEmailVerificationTest extends BrowserTestCase
         $user = $this->register();
         $path = $this->path();
         $navigation = ['HTTP_ORIGIN' => null, 'HTTP_SEC_FETCH_SITE' => 'cross-site', 'HTTP_SEC_FETCH_MODE' => 'navigate', 'HTTP_SEC_FETCH_DEST' => 'document'];
-        $this->browser('GET', $path, server: $navigation)->assertNoContent();
+        $this->browser('GET', $path, server: $navigation)
+            ->assertStatus(303)->assertHeader('Location', '/auth/email-verification?result=ready')
+            ->assertHeader('Referrer-Policy', 'no-referrer');
+        self::assertNull($user->fresh()->email_verified_at);
+        $this->browser('POST', '/api/v1/auth/email/verify', csrf: false, rawBody: '{}')->assertStatus(419);
+        self::assertNull($user->fresh()->email_verified_at);
+        $this->browser('POST', '/api/v1/auth/email/verify', rawBody: '{}')->assertNoContent();
         self::assertNotNull($user->fresh()->email_verified_at);
-        $this->browser('GET', str_replace(sha1($user->email), str_repeat('0', 40), $path), server: $navigation)->assertForbidden();
+        $this->browser('GET', str_replace(sha1($user->email), str_repeat('0', 40), $path), server: $navigation)
+            ->assertStatus(303)->assertHeader('Location', '/auth/email-verification?result=invalid');
         $this->browser('GET', $path, server: array_replace($navigation, ['HTTP_ORIGIN' => 'https://hostile.test']))->assertForbidden();
         $this->browser('GET', $path, server: array_replace($navigation, ['HTTP_SEC_FETCH_MODE' => 'cors', 'HTTP_SEC_FETCH_DEST' => 'empty']))->assertForbidden();
         $this->browser('GET', '/api/v1/auth/me', server: $navigation)->assertForbidden();
@@ -94,8 +102,18 @@ final class BrowserEmailVerificationTest extends BrowserTestCase
         $path = $this->path();
         $events = 0;
         Event::listen(Verified::class, static function () use (&$events): void { $events++; });
-        $this->browser('GET', $path)->assertNoContent();
-        $this->browser('GET', $path)->assertNoContent();
+        $this->browser('HEAD', $path)->assertStatus(405);
+        $this->browser('GET', $path, server: ['HTTP_SEC_PURPOSE' => 'prefetch'])->assertNoContent();
+        self::assertNull($user->fresh()->email_verified_at);
+        $this->browser('POST', '/api/v1/auth/email/verify', rawBody: '{}')->assertForbidden();
+        $this->browser('GET', $path)->assertStatus(303)->assertHeader('Location', '/auth/email-verification?result=ready');
+        self::assertNull($user->fresh()->email_verified_at);
+        $this->browser('POST', '/api/v1/auth/email/verify', rawBody: '{')->assertBadRequest();
+        $this->browser('POST', '/api/v1/auth/email/verify', rawBody: '[]')->assertUnprocessable();
+        $this->browser('POST', '/api/v1/auth/email/verify', ['unexpected' => true])->assertUnprocessable();
+        self::assertNull($user->fresh()->email_verified_at);
+        $this->browser('POST', '/api/v1/auth/email/verify', rawBody: '{}')->assertNoContent();
+        $this->browser('POST', '/api/v1/auth/email/verify', rawBody: '{}')->assertNoContent();
         self::assertNotNull($user->fresh()->email_verified_at);
         self::assertSame(1, $events);
         $this->browser('GET', '/api/v1/auth/me')->assertJsonPath('data.email_verified', true);
@@ -110,7 +128,11 @@ final class BrowserEmailVerificationTest extends BrowserTestCase
         $this->browserCookies = [];
         $this->bootstrapBrowser();
         $this->browser('POST', '/api/v1/auth/login', ['email' => $other->email, 'password' => $password])->assertNoContent();
-        $this->browser('GET', $path)->assertForbidden();
+        $this->browser('GET', $path)->assertStatus(303)
+            ->assertHeader('Location', '/auth/email-verification?result=account-mismatch');
+        $this->browser('GET', $this->apiPath($user))->assertForbidden();
+        $this->browser('POST', '/api/v1/auth/email/verify', rawBody: '{}')->assertForbidden();
+        $this->browser('GET', '/api/v1/auth/me')->assertJsonPath('data.id', $other->id);
         self::assertNull($user->fresh()->email_verified_at);
         self::assertNull($other->fresh()->email_verified_at);
     }
@@ -118,8 +140,9 @@ final class BrowserEmailVerificationTest extends BrowserTestCase
     public function testExpiredTamperedAndSupersededEmailProofsFail(): void
     {
         $user = $this->register();
-        $path = $this->path();
-        $this->browser('GET', str_replace(sha1($user->email), str_repeat('0', 40), $path))->assertForbidden();
+        $path = $this->apiPath($user);
+        $this->browser('GET', str_replace(sha1($user->email), str_repeat('0', 40), $path))
+            ->assertForbidden()->assertHeader('Referrer-Policy', 'no-referrer');
         Date::setTestNow(Date::now()->addMinutes(61));
         try { $this->browser('GET', $path)->assertForbidden(); }
         finally { Date::setTestNow(); }
@@ -129,6 +152,83 @@ final class BrowserEmailVerificationTest extends BrowserTestCase
         $this->browser('POST', '/api/v1/auth/login', ['email' => $user->email, 'password' => $this->registrationPassword])->assertNoContent();
         $this->browser('GET', $path)->assertForbidden();
         self::assertNull($user->fresh()->email_verified_at);
+    }
+
+    private function apiPath(User $user): string
+    {
+        $link = URL::temporarySignedRoute('identity.email.verify', Date::now()->addMinutes(60), [
+            'id' => $user->id,
+            'hash' => sha1($user->email),
+        ]);
+        $parts = parse_url($link);
+
+        return $parts['path'].'?'.$parts['query'];
+    }
+
+    public function testProgrammaticVerificationRetainsItsJsonContract(): void
+    {
+        $user = $this->register();
+        $path = $this->apiPath($user);
+        $this->browser('GET', $path)->assertNoContent()->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->browser('GET', $path)->assertNoContent();
+        $this->browser('GET', '/api/v1/auth/me')->assertJsonPath('data.email_verified', true);
+    }
+
+    public function testEmailIntentSurvivesActualLoginSessionRotation(): void
+    {
+        $user = $this->register();
+        $path = $this->path();
+        $this->browserCookies = [];
+        $this->browser('GET', $path, server: ['HTTP_ACCEPT' => 'text/html', 'HTTP_ORIGIN' => null])
+            ->assertStatus(303)->assertHeader('Location', '/auth/login?intent=email-verification');
+        $guestSession = $this->app->make('session')->driver()->getId();
+        self::assertNull($user->fresh()->email_verified_at);
+
+        $this->bootstrapBrowser();
+        $this->browser('POST', '/api/v1/auth/email/verify', rawBody: '{}')->assertUnauthorized();
+        $this->browser('POST', '/api/v1/auth/login', [
+            'login' => $user->email,
+            'password' => $this->registrationPassword,
+        ])->assertNoContent();
+        $session = $this->app->make('session')->driver()->getId();
+        self::assertFalse(hash_equals($guestSession, $session));
+        self::assertNull($this->database->connection()->table('sessions')->find($guestSession));
+        self::assertNull($user->fresh()->email_verified_at);
+        $this->browser('POST', '/api/v1/auth/email/verify', rawBody: '{}')->assertNoContent();
+        $this->browser('GET', '/api/v1/auth/me')->assertJsonPath('data.email_verified', true);
+    }
+
+    public function testExpiredIntentAndReplacedDeliveryAreRejected(): void
+    {
+        $user = $this->register();
+        $path = $this->path();
+        $this->browser('GET', $path)->assertStatus(303);
+
+        Date::setTestNow(Date::now()->addMinutes(61));
+        try {
+            $this->browser('POST', '/api/v1/auth/email/verify', rawBody: '{}')->assertForbidden();
+            $this->browser('GET', $path)->assertStatus(303)
+                ->assertHeader('Location', '/auth/email-verification?result=invalid');
+        } finally {
+            Date::setTestNow();
+        }
+
+        $this->browser('POST', '/api/v1/auth/email/verification-notification')->assertAccepted();
+        $this->browser('POST', '/api/v1/auth/email/verify', rawBody: '{}')->assertForbidden();
+        self::assertNull($user->fresh()->email_verified_at);
+    }
+
+    public function testVerificationRateLimitPreservesRetryAfter(): void
+    {
+        $this->register();
+        $path = $this->path();
+        for ($attempt = 0; $attempt < 12; $attempt++) {
+            $this->browser('GET', $path)->assertStatus(303);
+        }
+        $this->browser('GET', $path)->assertStatus(303)
+            ->assertHeader('Location', '/auth/email-verification?result=rate-limited')
+            ->assertHeader('Retry-After');
+        $this->browser('POST', '/api/v1/auth/email/verify', rawBody: '{}')->assertStatus(429)->assertHeader('Retry-After');
     }
 
     public function testUnavailableMailTransportDoesNotTurnPersistedRegistrationIntoFailure(): void

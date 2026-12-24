@@ -24,7 +24,7 @@ final class ProblemDetailsRenderer
             default => 500,
         };
         $headers = $exception instanceof HttpExceptionInterface ? $exception->getHeaders() : [];
-        if ($request->is('api/v1/auth/social/*/callback')) {
+        if ($request->is('api/v1/auth/social/*/callback', 'api/v1/auth/email/verify', 'api/v1/auth/email/verify/*')) {
             $headers['Referrer-Policy'] = 'no-referrer';
         }
 

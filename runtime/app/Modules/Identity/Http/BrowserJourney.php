@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity\Http;
+
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+enum BrowserJourney
+{
+    case EmailVerification;
+
+    private const string ATTRIBUTE = '_identity_browser_journey';
+
+    public static function record(Request $request, bool $documentNavigation): void
+    {
+        if (!$request->isMethod('GET') || !$request->routeIs('identity.email.verify') || self::isPrefetch($request)) {
+            return;
+        }
+
+        $acceptsDocument = $request->header('Sec-Fetch-Mode') === null
+            && in_array('text/html', $request->getAcceptableContentTypes(), true)
+            && $request->prefers(['text/html', 'application/json']) === 'text/html';
+        if ($documentNavigation || $request->query('browser') === '1' || $acceptsDocument) {
+            $request->attributes->set(self::ATTRIBUTE, self::EmailVerification);
+        }
+    }
+
+    public static function current(Request $request): ?self
+    {
+        $journey = $request->attributes->get(self::ATTRIBUTE);
+
+        return $journey instanceof self ? $journey : null;
+    }
+
+    public static function isPrefetch(Request $request): bool
+    {
+        return in_array('prefetch', explode(';', strtolower((string) $request->header('Sec-Purpose'))), true)
+            || strtolower((string) $request->header('Purpose')) === 'prefetch';
+    }
+
+    public static function emailResult(string $result): Response
+    {
+        $location = match ($result) {
+            'ready' => '/auth/email-verification?result=ready',
+            'account-mismatch' => '/auth/email-verification?result=account-mismatch',
+            'authentication-required' => '/auth/login?intent=email-verification',
+            'rate-limited' => '/auth/email-verification?result=rate-limited',
+            'unavailable' => '/auth/email-verification?result=unavailable',
+            default => '/auth/email-verification?result=invalid',
+        };
+
+        return self::redirect($location);
+    }
+
+    public static function forProblem(Request $request, Response $problem): Response
+    {
+        if (self::current($request) !== self::EmailVerification) {
+            return $problem;
+        }
+
+        $response = self::emailResult(match ($problem->getStatusCode()) {
+            429 => 'rate-limited',
+            500, 503 => 'unavailable',
+            default => 'invalid',
+        });
+
+        foreach (['Retry-After', 'X-Request-ID'] as $header) {
+            if ($problem->headers->has($header)) {
+                $response->headers->set($header, $problem->headers->get($header));
+            }
+        }
+
+        return $response;
+    }
+
+    private static function redirect(string $location): Response
+    {
+        return new Response('', 303, [
+            'Location' => $location,
+            'Cache-Control' => 'no-store, private',
+            'Referrer-Policy' => 'no-referrer',
+        ]);
+    }
+}

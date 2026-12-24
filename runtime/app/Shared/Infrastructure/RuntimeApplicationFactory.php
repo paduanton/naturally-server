@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\Infrastructure;
 
+use App\Modules\Identity\Http\BrowserJourney;
 use App\Shared\Http\ProblemDetailsRenderer;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernelContract;
@@ -39,7 +40,10 @@ final class RuntimeApplicationFactory
             ->withExceptions(static function (Exceptions $exceptions): void {
                 $renderer = new ProblemDetailsRenderer();
                 // Laravel's callable-to-closure conversion loses method identity in Xdebug branch reports.
-                $exceptions->render(static fn (Throwable $exception, Request $request) => $renderer->__invoke($exception, $request));
+                $exceptions->render(static fn (Throwable $exception, Request $request) => BrowserJourney::forProblem(
+                    $request,
+                    $renderer->__invoke($exception, $request),
+                ));
                 $exceptions->report(static function (Throwable $exception): bool {
                     Log::error('Unhandled application exception.', ['exception_type' => $exception::class]);
                     return false;

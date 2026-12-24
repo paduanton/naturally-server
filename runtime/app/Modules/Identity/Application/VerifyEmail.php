@@ -10,7 +10,9 @@ final readonly class VerifyEmail
 
     public function handle(EmailVerificationInput $input): void
     {
-        if ($input->actorId !== $input->targetId || !$this->store->verifyCurrentEmail($input->actorId, $input->emailDigest)) {
+        if ($input->actorId !== $input->targetId
+            || ($input->session !== null && $input->session->actorId !== $input->actorId)
+            || !$this->store->verifyCurrentEmail($input)) {
             throw new EmailVerificationDenied();
         }
     }

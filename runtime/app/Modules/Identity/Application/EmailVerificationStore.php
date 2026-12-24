@@ -6,5 +6,5 @@ namespace App\Modules\Identity\Application;
 
 interface EmailVerificationStore
 {
-    public function verifyCurrentEmail(int $actorId, string $emailDigest): bool;
+    public function verifyCurrentEmail(EmailVerificationInput $input): bool;
 }

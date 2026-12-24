@@ -22,7 +22,7 @@ final class User extends Authenticatable implements \Illuminate\Contracts\Auth\M
     }
 
     protected $guarded = ['*'];
-    protected $hidden = ['password', 'deleted_at'];
+    protected $hidden = ['password', 'deleted_at', 'email_verification_revision'];
     // Remember-me is outside the first version; there is no token column.
     protected $rememberTokenName = '';
 
@@ -31,6 +31,7 @@ final class User extends Authenticatable implements \Illuminate\Contracts\Auth\M
         return [
             'password' => 'hashed',
             'email_verified_at' => 'immutable_datetime',
+            'email_verification_revision' => 'integer',
             'birthday' => 'immutable_date',
             'deleted_at' => 'immutable_datetime',
         ];

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Naturally BFF — Identity",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Contrato do navegador na mesma origem do BFF. HTTPS obrigatório em produção. Credenciais somente em JSON; não incluir em query strings, logs ou armazenamento persistente do navegador. O callback OAuth recebe código e estado temporários na URL do provedor. Sessão: 120 minutos de inatividade e 12 horas absolutas. Respostas pessoais sem cache compartilhado."
   },
   "servers": [
@@ -1046,10 +1046,137 @@
         }
       }
     },
+    "/api/v1/auth/email/verify": {
+      "post": {
+        "operationId": "confirmPendingBrowserEmail",
+        "summary": "Complete the email verification intent stored in the server session",
+        "description": "Requires the account targeted by the signed email link and a valid CSRF token. A missing, stale, expired or mismatched proof receives the same forbidden response. Repeated confirmation of the current verified address has no further effects.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "maxProperties": 0
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The current email is verified."
+          },
+          "400": {
+            "description": "JSON malformado ou parâmetros de query nesta operação de escrita.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problem Details, sem valores de entrada ou detalhes internos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problem Details, sem valores de entrada ou detalhes internos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Problem Details, sem valores de entrada ou detalhes internos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "419": {
+            "description": "Problem Details, sem valores de entrada ou detalhes internos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Problem Details, sem valores de entrada ou detalhes internos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problem Details, sem valores de entrada ou detalhes internos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details, sem valores de entrada ou detalhes internos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details, sem valores de entrada ou detalhes internos.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/email/verify/{id}/{hash}": {
       "get": {
         "operationId": "verifyEmail",
-        "description": "Prova assinada de 60 minutos e sessão do titular. Idempotente. Confirma o e-mail atual e emite evento somente após commit.",
+        "description": "An existing signed API link retains its authenticated JSON contract. A browser journey stores a bounded pending intent in the server session and redirects to the application. Opened email links do not verify the account. Use the CSRF-protected confirmation operation to complete the pending intent.",
         "responses": {
           "204": {
             "description": "Operação concluída.",
@@ -1125,9 +1252,46 @@
                 }
               }
             }
+          },
+          "303": {
+            "description": "Browser handoff. Result hints are for presentation only.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "/auth/login?intent=email-verification",
+                    "/auth/email-verification?result=ready",
+                    "/auth/email-verification?result=invalid",
+                    "/auth/email-verification?result=account-mismatch",
+                    "/auth/email-verification?result=rate-limited",
+                    "/auth/email-verification?result=unavailable"
+                  ]
+                }
+              },
+              "Referrer-Policy": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-referrer"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store, private"
+                }
+              },
+              "Retry-After": {
+                "description": "Included for rate-limited requests.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "security": [
+          {},
           {
             "sessionCookie": []
           }
@@ -1167,6 +1331,26 @@
             "schema": {
               "type": "string",
               "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          {
+            "name": "browser",
+            "in": "query",
+            "required": false,
+            "description": "Generated and signed by the backend for email navigation.",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "description": "Generated and signed by the backend for email navigation.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
             }
           }
         ]

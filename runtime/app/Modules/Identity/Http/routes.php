@@ -59,7 +59,13 @@ Route::prefix('api/v1/auth')->middleware('identity.browser')->group(static funct
     Route::post('account/restoration', RequestRestoration::class)->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-restoration-request'])->name('identity.account.restoration.request');
     Route::get('csrf-cookie', [CsrfCookieController::class, 'show'])->name('identity.csrf');
     Route::get('me', CurrentAccount::class)->middleware('auth:sanctum')->name('identity.me');
-    Route::get('email/verify/{id}/{hash}', VerifyEmail::class)->whereNumber('id')->where('hash', '[a-f0-9]{40}')->middleware(['auth:web', 'signed', 'identity.throttle:identity-verification-check'])->name('identity.email.verify');
+    Route::get('email/verify/{id}/{hash}', VerifyEmail::class)
+        ->whereNumber('id')->where('hash', '[a-f0-9]{40}')
+        ->middleware('identity.throttle:identity-verification-check')
+        ->block(20, 3)->name('identity.email.verify');
+    Route::post('email/verify', [VerifyEmail::class, 'confirm'])
+        ->middleware(['auth:web', 'identity.throttle:identity-verification-check'])
+        ->block(20, 3)->name('identity.email.confirm');
     Route::post('email/verification-notification', ResendVerification::class)->middleware(['auth:web', 'identity.throttle:identity-verification-send'])->name('identity.email.send');
     Route::post('password/recovery', RequestRecovery::class)->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-recovery'])->name('identity.password.recovery');
     Route::post('password/reset', ResetPassword::class)->middleware([Middleware\RequireGuest::class, 'identity.throttle:identity-reset'])->name('identity.password.reset');

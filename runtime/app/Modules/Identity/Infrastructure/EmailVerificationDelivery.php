@@ -16,8 +16,19 @@ final class EmailVerificationDelivery implements VerificationDelivery
     public function sendForActor(int $actorId): void
     {
         DB::afterCommit(static function () use ($actorId): void {
-            $user = User::find($actorId);
-            if ($user === null || $user->hasVerifiedEmail()) { return; }
+            $user = DB::transaction(static function () use ($actorId): ?User {
+                $current = User::query()->lockForUpdate()->find($actorId);
+                if ($current === null || $current->hasVerifiedEmail()) {
+                    return null;
+                }
+
+                $current->increment('email_verification_revision');
+
+                return $current;
+            });
+            if ($user === null) {
+                return;
+            }
             try { $user->notify(new VerifyEmail()); }
             catch (TransportExceptionInterface) { Log::warning('Verification mail delivery unavailable.'); }
         });
