@@ -24,6 +24,7 @@ final readonly class CompleteOAuth
         SocialProvider|string $provider,
         #[\SensitiveParameter] string $state,
         #[\SensitiveParameter] ?string $code,
+        ?string $providerError = null,
     ): OAuthResult {
         $provider = is_string($provider) ? SocialProvider::tryFrom($provider) : $provider;
         if ($provider === null) {
@@ -31,7 +32,11 @@ final readonly class CompleteOAuth
         }
         $pending = $this->states->consume($context, $provider, $state);
         if ($code === null) {
-            throw new OAuthDenied();
+            throw match ($providerError) {
+                'access_denied' => new OAuthCallbackRejected($pending->purpose, 'cancelled'),
+                'temporarily_unavailable', 'server_error' => new OAuthCallbackRejected($pending->purpose, 'unavailable'),
+                default => new OAuthDenied(),
+            };
         }
 
         $actor = $this->policy->authorize($context, $pending->purpose);

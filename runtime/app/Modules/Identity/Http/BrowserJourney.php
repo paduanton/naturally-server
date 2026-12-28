@@ -10,20 +10,31 @@ use Symfony\Component\HttpFoundation\Response;
 enum BrowserJourney
 {
     case EmailVerification;
+    case OAuth;
 
     private const string ATTRIBUTE = '_identity_browser_journey';
 
     public static function record(Request $request, bool $documentNavigation): void
     {
-        if (!$request->isMethod('GET') || !$request->routeIs('identity.email.verify') || self::isPrefetch($request)) {
+        if (!$request->isMethod('GET') || self::isPrefetch($request)) {
+            return;
+        }
+
+        $journey = match (true) {
+            $request->routeIs('identity.email.verify') => self::EmailVerification,
+            $request->routeIs('identity.social.callback') => self::OAuth,
+            default => null,
+        };
+        if ($journey === null) {
             return;
         }
 
         $acceptsDocument = $request->header('Sec-Fetch-Mode') === null
             && in_array('text/html', $request->getAcceptableContentTypes(), true)
             && $request->prefers(['text/html', 'application/json']) === 'text/html';
-        if ($documentNavigation || $request->query('browser') === '1' || $acceptsDocument) {
-            $request->attributes->set(self::ATTRIBUTE, self::EmailVerification);
+        $sentByMail = $journey === self::EmailVerification && $request->query('browser') === '1';
+        if ($documentNavigation || $sentByMail || $acceptsDocument) {
+            $request->attributes->set(self::ATTRIBUTE, $journey);
         }
     }
 
@@ -54,17 +65,32 @@ enum BrowserJourney
         return self::redirect($location);
     }
 
+    public static function oauthResult(string $result, string $returnPath = '/auth/complete'): Response
+    {
+        $location = $returnPath === '/settings/security' ? '/settings/security' : '/auth/complete';
+        $publicCode = match ($result) {
+            'cancelled', 'conflict', 'reauthentication-required', 'rate-limited', 'unavailable' => $result,
+            default => 'invalid',
+        };
+
+        return self::redirect($location.'?result='.$publicCode);
+    }
+
     public static function forProblem(Request $request, Response $problem): Response
     {
-        if (self::current($request) !== self::EmailVerification) {
+        $journey = self::current($request);
+        if ($journey === null) {
             return $problem;
         }
 
-        $response = self::emailResult(match ($problem->getStatusCode()) {
+        $result = match ($problem->getStatusCode()) {
+            409 => 'conflict',
+            423 => 'reauthentication-required',
             429 => 'rate-limited',
             500, 503 => 'unavailable',
             default => 'invalid',
-        });
+        };
+        $response = $journey === self::EmailVerification ? self::emailResult($result) : self::oauthResult($result);
 
         foreach (['Retry-After', 'X-Request-ID'] as $header) {
             if ($problem->headers->has($header)) {

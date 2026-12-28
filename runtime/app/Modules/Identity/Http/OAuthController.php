@@ -7,6 +7,7 @@ namespace App\Modules\Identity\Http;
 use App\Modules\Identity\Application\BeginOAuth;
 use App\Modules\Identity\Application\CompleteOAuth;
 use App\Modules\Identity\Application\InactiveSession;
+use App\Modules\Identity\Application\OAuthCallbackRejected;
 use App\Modules\Identity\Application\OAuthConfirmationRequired;
 use App\Modules\Identity\Application\OAuthContext;
 use App\Modules\Identity\Application\OAuthDenied;
@@ -64,12 +65,21 @@ final readonly class OAuthController
     public function callback(OAuthCallbackRequest $request, string $provider): Response
     {
         $input = $request->validated('callback');
-        $result = $this->execute(fn () => $this->complete->handle(
-            $this->context($request),
-            $provider,
-            $input['state'],
-            $input['code'] ?? null,
-        ));
+        try {
+            $result = $this->execute(fn () => $this->complete->handle(
+                $this->context($request),
+                $provider,
+                $input['state'],
+                $input['code'] ?? null,
+                providerError: $input['error'] ?? null,
+            ));
+        } catch (OAuthCallbackRejected $exception) {
+            if (BrowserJourney::current($request) !== BrowserJourney::OAuth) {
+                throw new AuthenticationException();
+            }
+
+            return BrowserJourney::oauthResult($exception->outcome, $exception->returnPath());
+        }
         $location = $result->returnPath();
         if ($result->isLogin()) {
             $location = $this->signIn($request, $result);

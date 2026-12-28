@@ -139,6 +139,8 @@ final class BrowserOAuthTest extends BrowserTestCase
         $this->browser('POST', '/api/v1/auth/login', ['email' => $actor->email, 'password' => $password])->assertNoContent();
 
         $this->followOAuthCallback($this->start(self::LINK))->assertStatus(409);
+        $this->followOAuthCallback($this->start(self::LINK), ['HTTP_ACCEPT' => 'text/html'])
+            ->assertStatus(303)->assertHeader('Location', '/auth/complete?result=conflict');
         self::assertSame($owner->id, SocialAccount::query()->sole()->user_id);
         $this->browser('GET', '/api/v1/auth/me')->assertOk()->assertJsonPath('data.id', $actor->id);
     }
@@ -183,6 +185,69 @@ final class BrowserOAuthTest extends BrowserTestCase
         self::assertStringNotContainsString('provider-detail', $failure->getContent());
         $this->followOAuthCallback($state)->assertUnauthorized();
         self::assertSame(0, $this->provider->exchanges);
+    }
+
+    public function testCancelledBrowserCallbackReturnsToTheApplication(): void
+    {
+        $this->bootstrapBrowser();
+        $state = $this->start();
+        $cancel = http_build_query([
+            'state' => $state,
+            'error' => 'access_denied',
+            'error_description' => 'synthetic-provider-message',
+        ]);
+        $navigation = [
+            'HTTP_ORIGIN' => null,
+            'HTTP_SEC_FETCH_SITE' => 'cross-site',
+            'HTTP_SEC_FETCH_MODE' => 'navigate',
+            'HTTP_SEC_FETCH_DEST' => 'document',
+        ];
+        $this->browser('GET', self::CALLBACK.'?'.$cancel, server: $navigation)
+            ->assertStatus(303)->assertHeader('Location', '/auth/complete?result=cancelled')
+            ->assertHeader('Referrer-Policy', 'no-referrer')->assertContent('');
+        $this->followOAuthCallback($state, $navigation)
+            ->assertStatus(303)->assertHeader('Location', '/auth/complete?result=invalid');
+        self::assertSame(0, $this->provider->exchanges);
+        $this->browser('GET', '/api/v1/auth/me')->assertUnauthorized();
+    }
+
+    public function testBrowserCallbackReportsInvalidAndUnavailableResults(): void
+    {
+        $this->bootstrapBrowser();
+        $navigation = ['HTTP_ACCEPT' => 'text/html', 'HTTP_ORIGIN' => null];
+        $this->browser('GET', self::CALLBACK, server: $navigation)
+            ->assertStatus(303)->assertHeader('Location', '/auth/complete?result=invalid');
+
+        $reportedOutage = http_build_query(['state' => $this->start(), 'error' => 'temporarily_unavailable']);
+        $this->browser('GET', self::CALLBACK.'?'.$reportedOutage, server: $navigation)
+            ->assertStatus(303)->assertHeader('Location', '/auth/complete?result=unavailable');
+        $reportedFailure = http_build_query(['state' => $this->start(), 'error' => 'server_error']);
+        $this->browser('GET', self::CALLBACK.'?'.$reportedFailure)->assertUnauthorized();
+
+        $state = $this->start();
+        $this->followOAuthCallback($state, ['HTTP_SEC_PURPOSE' => 'prefetch'])->assertStatus(405);
+        self::assertSame(0, $this->provider->exchanges);
+        $this->provider->unavailable = true;
+        $this->followOAuthCallback($state, $navigation)
+            ->assertStatus(303)->assertHeader('Location', '/auth/complete?result=unavailable')
+            ->assertHeader('Referrer-Policy', 'no-referrer')->assertContent('');
+        $this->followOAuthCallback($state, $navigation)
+            ->assertStatus(303)->assertHeader('Location', '/auth/complete?result=invalid');
+    }
+
+    public function testCancelledLinkReturnsToSettingsWithoutChangingTheAccount(): void
+    {
+        $password = bin2hex(random_bytes(24));
+        $actor = User::factory()->create(['password' => $password]);
+        $this->bootstrapBrowser();
+        $this->browser('POST', '/api/v1/auth/login', ['login' => $actor->email, 'password' => $password])->assertNoContent();
+        $state = $this->start(self::LINK);
+        $cancel = http_build_query(['state' => $state, 'error' => 'access_denied']);
+        $this->browser('GET', self::CALLBACK.'?'.$cancel, server: ['HTTP_ACCEPT' => 'text/html'])
+            ->assertStatus(303)->assertHeader('Location', '/settings/security?result=cancelled');
+        self::assertSame(0, $this->provider->exchanges);
+        self::assertSame(0, SocialAccount::query()->count());
+        $this->browser('GET', '/api/v1/auth/me')->assertJsonPath('data.id', $actor->id);
     }
 
     public function test_disabled_provider_and_throttled_start_fail_closed(): void

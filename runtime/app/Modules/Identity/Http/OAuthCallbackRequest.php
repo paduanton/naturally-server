@@ -10,7 +10,7 @@ final class OAuthCallbackRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        abort_unless($this->isMethod('GET'), 405, headers: ['Allow' => 'GET']);
+        abort_unless($this->isMethod('GET') && !BrowserJourney::isPrefetch($this), 405, headers: ['Allow' => 'GET']);
         return true;
     }
 

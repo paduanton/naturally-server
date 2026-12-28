@@ -4574,7 +4574,7 @@
     "/api/v1/auth/social/{provider}/callback": {
       "get": {
         "operationId": "completeSocialAuthorization",
-        "description": "Aceita exatamente um entre código e erro. Uma navegação de documento GET do provedor pode concluir a operação usando o cookie e o estado de uso único. O callback aceita metadados conhecidos do provedor e limita a query a 16 KiB. Parâmetros repetidos são rejeitados. Uma identidade desconhecida inicia cadastro explícito. Limite de 60 callbacks por minuto por IP.",
+        "description": "A browser document navigates to a fixed application route. Provider denial, expiry, invalid state, conflict and service errors use public presentation codes. Programmatic errors keep their problem JSON status. The application verifies the current account through /api/v1/auth/me and reads pending registration separately.",
         "security": [
           {
             "sessionCookie": []
@@ -4651,9 +4651,22 @@
                   "enum": [
                     "/auth/complete",
                     "/settings/security",
-                    "/auth/social/complete"
+                    "/auth/social/complete",
+                    "/auth/complete?result=cancelled",
+                    "/auth/complete?result=invalid",
+                    "/auth/complete?result=conflict",
+                    "/auth/complete?result=reauthentication-required",
+                    "/auth/complete?result=rate-limited",
+                    "/auth/complete?result=unavailable",
+                    "/settings/security?result=cancelled"
                   ]
                 }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Included when a callback is rate limited."
               }
             }
           },
