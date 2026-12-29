@@ -22,12 +22,7 @@ final readonly class MysqlRecipeCreation implements RecipeCreation
         return DB::transaction(function () use ($actor, $content): RecipeData {
             $this->sessions->lock($actor);
             $recipe = new Recipe();
-            $recipe->forceFill([
-                'user_id' => $actor->actorId, 'title' => $content->title, 'description' => $content->description,
-                'cooking_time_seconds' => $content->cookingTimeSeconds, 'category' => $content->category,
-                'meal_type' => $content->mealType, 'yields' => $content->yields, 'cost' => $content->cost,
-                'complexity' => $content->complexity, 'youtube_video_url' => $content->youtubeVideoUrl, 'notes' => $content->notes,
-            ])->save();
+            $recipe->forceFill(['user_id' => $actor->actorId] + RecipeProjection::attributes($content))->save();
             $authors = $this->authors->byIds(new AuthorSelection([$actor->actorId]));
             if (count($authors) !== 1) {
                 throw new \LogicException('The locked recipe author is unavailable.');

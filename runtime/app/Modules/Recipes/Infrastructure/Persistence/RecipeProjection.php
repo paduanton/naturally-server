@@ -6,9 +6,20 @@ namespace App\Modules\Recipes\Infrastructure\Persistence;
 
 use App\Modules\Identity\Application\PublicProfileData;
 use App\Modules\Recipes\Application\RecipeData;
+use App\Modules\Recipes\Domain\RecipeContent;
 
 final class RecipeProjection
 {
+    public static function attributes(RecipeContent $content): array
+    {
+        return [
+            'title' => $content->title, 'description' => $content->description,
+            'cooking_time_seconds' => $content->cookingTimeSeconds, 'category' => $content->category,
+            'meal_type' => $content->mealType, 'yields' => $content->yields, 'cost' => $content->cost,
+            'complexity' => $content->complexity, 'youtube_video_url' => $content->youtubeVideoUrl, 'notes' => $content->notes,
+        ];
+    }
+
     public static function data(Recipe $recipe, PublicProfileData $author): RecipeData
     {
         return new RecipeData(
