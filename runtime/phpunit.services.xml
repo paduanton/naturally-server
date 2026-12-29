@@ -107,6 +107,11 @@
             <file>tests/Integration/PublicAuthorsTest.php</file>
             <file>tests/Integration/RecipeCreationTest.php</file>
             <file>tests/Integration/RecipeCreationEndpointTest.php</file>
+            <file>tests/Integration/PublicRecipeReadTest.php</file>
+            <file>tests/Integration/RecipeBrowsingTest.php</file>
+            <file>tests/Integration/RecipeDirectoryEndpointTest.php</file>
+            <file>tests/Integration/RecipeReferenceEndpointTest.php</file>
+            <file>tests/Integration/RecipePublicEndpointTest.php</file>
             <file>tests/Integration/SocialiteProviderTest.php</file>
         </testsuite>
     </testsuites>

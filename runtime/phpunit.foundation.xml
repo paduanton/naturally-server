@@ -43,6 +43,7 @@
             <file>tests/Integration/AccountNoticeJourneyTest.php</file>
             <file>tests/Integration/PublicAuthorsTest.php</file>
             <file>tests/Unit/RecipeContentTest.php</file>
+            <file>tests/Unit/RecipeSelectionTest.php</file>
         </testsuite>
         <testsuite name="Architecture">
             <file>tests/Architecture/ModuleArchitectureTest.php</file>
@@ -132,6 +133,11 @@
             <file>tests/Integration/SessionAuthorizationTest.php</file>
             <file>tests/Integration/RecipeCreationTest.php</file>
             <file>tests/Integration/RecipeCreationEndpointTest.php</file>
+            <file>tests/Integration/PublicRecipeReadTest.php</file>
+            <file>tests/Integration/RecipeBrowsingTest.php</file>
+            <file>tests/Integration/RecipeDirectoryEndpointTest.php</file>
+            <file>tests/Integration/RecipeReferenceEndpointTest.php</file>
+            <file>tests/Integration/RecipePublicEndpointTest.php</file>
         </testsuite>
     </testsuites>
     <source>
