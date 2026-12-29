@@ -11,7 +11,6 @@ use App\Modules\Recipes\Application\RecipeData;
 use App\Modules\Recipes\Application\RecipePage;
 use App\Modules\Recipes\Domain\RecipeSelection;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 
 final readonly class MysqlPublicRecipeReader implements PublicRecipeReader
 {
@@ -19,7 +18,10 @@ final readonly class MysqlPublicRecipeReader implements PublicRecipeReader
 
     public function find(int $id): ?RecipeData
     {
-        $recipe = $this->query()->find($id);
+        $recipe = RecipeVisibility::query()->with([
+            'ingredients', 'instructions',
+            'tags' => static fn ($tags) => $tags->orderBy('tags.hashtag')->orderBy('tags.id'),
+        ])->find($id);
         if ($recipe === null) {
             return null;
         }
@@ -30,7 +32,7 @@ final readonly class MysqlPublicRecipeReader implements PublicRecipeReader
 
     public function page(RecipeSelection $selection): RecipePage
     {
-        $query = $this->query();
+        $query = RecipeVisibility::query();
         if ($selection->query !== '') {
             $literal = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $selection->query);
             $query->whereRaw("title LIKE ? ESCAPE '!'", ['%'.$literal.'%']);
@@ -60,8 +62,4 @@ final readonly class MysqlPublicRecipeReader implements PublicRecipeReader
         return new RecipePage($items, $selection->page, $selection->perPage, $rows->count() > $selection->perPage);
     }
 
-    private function query(): Builder
-    {
-        return Recipe::query()->whereIn('user_id', DB::table('users')->whereNull('deleted_at')->select('id'));
-    }
 }

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Modules\Recipes\Domain\RecipeContent;
+use App\Modules\Recipes\Domain\RecipeText;
 use App\Modules\Recipes\Domain\YoutubeUrl;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(RecipeContent::class)]
+#[CoversClass(RecipeText::class)]
 #[CoversClass(YoutubeUrl::class)]
 final class RecipeContentTest extends TestCase
 {
@@ -51,6 +53,7 @@ final class RecipeContentTest extends TestCase
             'blank title' => [['title' => ' ']], 'long title' => [['title' => str_repeat('a', 256)]],
             'blank description' => [['description' => ' ']], 'invalid utf8' => [['title' => "\xFF"]],
             'text storage bound' => [['description' => str_repeat('a', 65536)]],
+            'null byte in notes' => [['notes' => "mix\0gently"]],
             'negative duration' => [['cookingTimeSeconds' => -1]], 'duration overflow' => [['cookingTimeSeconds' => 4294967296]],
             'unknown category' => [['category' => 'unrecognized']], 'unknown meal' => [['mealType' => 'unrecognized']],
             'zero yield' => [['yields' => '0.00']], 'yield overflow' => [['yields' => '1000000']],
@@ -62,13 +65,20 @@ final class RecipeContentTest extends TestCase
             'URL control byte' => [['youtubeVideoUrl' => "https://youtube.com/watch\n"]],
             'URL credentials' => [['youtubeVideoUrl' => 'https://user:pass@youtube.com/watch']],
             'URL bound' => [['youtubeVideoUrl' => 'https://youtube.com/'.str_repeat('a', 2048)]],
+            'nonstandard video port' => [['youtubeVideoUrl' => 'https://youtube.com:8443/watch']],
         ];
     }
 
     public function testSelectedYoutubeHostsAreMetadataAndDoNotRequireNetworkResolution(): void
     {
-        foreach (['https://www.youtube.com/watch?v=synthetic', 'https://youtu.be/synthetic', 'https://m.youtube.com/watch?v=synthetic'] as $url) {
+        foreach (['https://www.youtube.com/watch?v=synthetic', 'https://youtu.be:443/synthetic', 'https://m.youtube.com/watch?v=synthetic'] as $url) {
             self::assertSame($url, $this->content(['youtubeVideoUrl' => $url])->youtubeVideoUrl);
         }
+    }
+
+    public function testVideoMetadataRequiresAnAbsoluteParseableHttpsUrl(): void
+    {
+        self::assertFalse(YoutubeUrl::isValid('https:/watch'));
+        self::assertFalse(YoutubeUrl::isValid('https://youtu.be:65536/watch'));
     }
 }

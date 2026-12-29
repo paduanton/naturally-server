@@ -13,6 +13,9 @@ final class RecipesServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(\App\Modules\Recipes\Application\RecipeTags::class, \App\Modules\Recipes\Infrastructure\Persistence\MysqlRecipeTags::class);
+        $this->app->bind(\App\Modules\Recipes\Application\RecipeInstructions::class, \App\Modules\Recipes\Infrastructure\Persistence\MysqlRecipeInstructions::class);
+        $this->app->bind(\App\Modules\Recipes\Application\RecipeIngredients::class, \App\Modules\Recipes\Infrastructure\Persistence\MysqlRecipeIngredients::class);
         $this->app->bind(\App\Modules\Recipes\Application\RecipeRemoval::class, \App\Modules\Recipes\Infrastructure\Persistence\MysqlRecipeRemoval::class);
         $this->app->bind(\App\Modules\Recipes\Application\RecipeMetadataMutation::class, \App\Modules\Recipes\Infrastructure\Persistence\MysqlRecipeMetadataMutation::class);
         $this->app->bind(\App\Modules\Recipes\Application\PublicRecipeReader::class, \App\Modules\Recipes\Infrastructure\Persistence\MysqlPublicRecipeReader::class);

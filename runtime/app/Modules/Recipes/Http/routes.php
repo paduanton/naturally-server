@@ -6,6 +6,21 @@ namespace App\Modules\Recipes\Http;
 
 use Illuminate\Support\Facades\Route;
 
+Route::get('api/v1/recipes/{recipe}/tags', [TagsEndpoint::class, 'index'])->where('recipe', '[1-9][0-9]*')
+    ->middleware(['identity.boundary', 'identity.throttle:recipes-read'])->name('recipes.tags.index');
+Route::put('api/v1/recipes/{recipe}/tags', [TagsEndpoint::class, 'replace'])->where('recipe', '[1-9][0-9]*')
+    ->middleware(['identity.browser', 'auth:web', 'identity.throttle:recipes-write'])->name('recipes.tags.replace');
+
+Route::get('api/v1/recipes/{recipe}/instructions', [InstructionsEndpoint::class, 'index'])->where('recipe', '[1-9][0-9]*')
+    ->middleware(['identity.boundary', 'identity.throttle:recipes-read'])->name('recipes.instructions.index');
+Route::put('api/v1/recipes/{recipe}/instructions', [InstructionsEndpoint::class, 'replace'])->where('recipe', '[1-9][0-9]*')
+    ->middleware(['identity.browser', 'auth:web', 'identity.throttle:recipes-write'])->name('recipes.instructions.replace');
+
+Route::get('api/v1/recipes/{recipe}/ingredients', [IngredientsEndpoint::class, 'index'])->where('recipe', '[1-9][0-9]*')
+    ->middleware(['identity.boundary', 'identity.throttle:recipes-read'])->name('recipes.ingredients.index');
+Route::put('api/v1/recipes/{recipe}/ingredients', [IngredientsEndpoint::class, 'replace'])->where('recipe', '[1-9][0-9]*')
+    ->middleware(['identity.browser', 'auth:web', 'identity.throttle:recipes-write'])->name('recipes.ingredients.replace');
+
 Route::delete('api/v1/recipes/{recipe}', DeleteRecipeEndpoint::class)->where('recipe', '[1-9][0-9]*')
     ->middleware(['identity.browser', 'auth:web', 'identity.throttle:recipes-write'])->name('recipes.destroy');
 

@@ -114,6 +114,10 @@
             <file>tests/Integration/RecipePublicEndpointTest.php</file>
             <file>tests/Integration/RecipeUpdateEndpointTest.php</file>
             <file>tests/Integration/RecipeDeletionEndpointTest.php</file>
+            <file>tests/Integration/RecipeDetailGraphTest.php</file>
+            <file>tests/Integration/RecipeIngredientsEndpointTest.php</file>
+            <file>tests/Integration/RecipeInstructionsEndpointTest.php</file>
+            <file>tests/Integration/RecipeTagsEndpointTest.php</file>
             <file>tests/Integration/SocialiteProviderTest.php</file>
         </testsuite>
     </testsuites>

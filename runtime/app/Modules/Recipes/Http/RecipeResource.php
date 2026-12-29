@@ -8,6 +8,15 @@ use App\Modules\Recipes\Application\RecipeData;
 
 final class RecipeResource
 {
+    public static function detail(RecipeData $recipe): array
+    {
+        return self::data($recipe) + [
+            'ingredients' => array_map(IngredientResource::data(...), $recipe->ingredients),
+            'instructions' => array_map(InstructionResource::data(...), $recipe->instructions),
+            'tags' => $recipe->tags,
+        ];
+    }
+
     public static function data(RecipeData $recipe): array
     {
         return [

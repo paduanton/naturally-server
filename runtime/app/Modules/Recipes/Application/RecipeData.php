@@ -8,6 +8,11 @@ use App\Modules\Identity\Application\PublicProfileData;
 
 final readonly class RecipeData
 {
+    /**
+     * @param list<IngredientData> $ingredients
+     * @param list<InstructionData> $instructions
+     * @param list<string> $tags
+     */
     public function __construct(
         public int $id,
         public PublicProfileData $author,
@@ -23,5 +28,8 @@ final readonly class RecipeData
         public ?string $notes,
         public string $createdAt,
         public string $updatedAt,
+        public array $ingredients = [],
+        public array $instructions = [],
+        public array $tags = [],
     ) {}
 }

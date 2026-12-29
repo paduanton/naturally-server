@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Recipes\Infrastructure\Persistence;
 
 use App\Modules\Identity\Application\PublicProfileData;
+use App\Modules\Recipes\Application\IngredientData;
+use App\Modules\Recipes\Application\InstructionData;
 use App\Modules\Recipes\Application\RecipeData;
 use App\Modules\Recipes\Domain\RecipeContent;
 
@@ -28,6 +30,21 @@ final class RecipeProjection
             mealType: $recipe->meal_type->value, yields: $recipe->yields, cost: $recipe->cost,
             complexity: $recipe->complexity, youtubeVideoUrl: $recipe->youtube_video_url, notes: $recipe->notes,
             createdAt: $recipe->created_at->toIso8601String(), updatedAt: $recipe->updated_at->toIso8601String(),
+            ingredients: $recipe->relationLoaded('ingredients')
+                ? $recipe->getRelation('ingredients')->map(self::ingredient(...))->all() : [],
+            instructions: $recipe->relationLoaded('instructions')
+                ? $recipe->getRelation('instructions')->map(self::instruction(...))->all() : [],
+            tags: $recipe->relationLoaded('tags') ? $recipe->getRelation('tags')->pluck('hashtag')->all() : [],
         );
+    }
+
+    public static function ingredient(Ingredient $item): IngredientData
+    {
+        return new IngredientData($item->position, $item->measure, $item->description);
+    }
+
+    public static function instruction(Instruction $item): InstructionData
+    {
+        return new InstructionData($item->position, $item->description);
     }
 }

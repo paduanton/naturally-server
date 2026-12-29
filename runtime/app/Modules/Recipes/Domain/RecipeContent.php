@@ -28,9 +28,9 @@ final readonly class RecipeContent
         public ?string $youtubeVideoUrl = null,
         ?string $notes = null,
     ) {
-        $this->title = self::text($title, 255);
-        $this->description = self::text($description, 65535);
-        $this->notes = $notes === null || trim($notes) === '' ? null : self::text($notes, 65535);
+        $this->title = RecipeText::required($title, 255);
+        $this->description = RecipeText::required($description, 65535);
+        $this->notes = $notes === null || trim($notes) === '' ? null : RecipeText::required($notes, 65535);
         if ($cookingTimeSeconds < 0 || $cookingTimeSeconds > 4294967295 ||
             $cost < 1 || $cost > 5 || $complexity < 1 || $complexity > 5) {
             throw new InvalidArgumentException('Recipe bounds are invalid.');
@@ -56,14 +56,4 @@ final readonly class RecipeContent
         }
     }
 
-    private static function text(string $value, int $maximumCharacters): string
-    {
-        $value = trim($value);
-        if ($value === '' || preg_match('//u', $value) !== 1 || str_contains($value, "\0") ||
-            strlen($value) > 65535 || mb_strlen($value, 'UTF-8') > $maximumCharacters) {
-            throw new InvalidArgumentException('Invalid recipe text.');
-        }
-
-        return $value;
-    }
 }

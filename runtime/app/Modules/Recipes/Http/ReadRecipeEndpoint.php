@@ -19,6 +19,6 @@ final readonly class ReadRecipeEndpoint
         $data = $this->recipes->handle($id);
         abort_if($data === null, 404);
 
-        return new JsonResponse(['data' => RecipeResource::data($data)]);
+        return new JsonResponse(['data' => RecipeResource::detail($data)]);
     }
 }
