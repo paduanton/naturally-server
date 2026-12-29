@@ -42,6 +42,7 @@
             <file>tests/Integration/EmailChangeNoticeTest.php</file>
             <file>tests/Integration/AccountNoticeJourneyTest.php</file>
             <file>tests/Integration/PublicAuthorsTest.php</file>
+            <file>tests/Unit/RecipeContentTest.php</file>
         </testsuite>
         <testsuite name="Architecture">
             <file>tests/Architecture/ModuleArchitectureTest.php</file>
@@ -129,6 +130,8 @@
             <file>tests/Integration/ModularSchemaLifecycleTest.php</file>
             <file>tests/Integration/SchemaContentionTest.php</file>
             <file>tests/Integration/SessionAuthorizationTest.php</file>
+            <file>tests/Integration/RecipeCreationTest.php</file>
+            <file>tests/Integration/RecipeCreationEndpointTest.php</file>
         </testsuite>
     </testsuites>
     <source>
