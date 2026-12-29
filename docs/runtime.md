@@ -32,6 +32,21 @@ deve estar fora da árvore pública, ser acessível ao usuário da aplicação e
 restrito. A aplicação cria seus subdiretórios com permissão 0700. Manifests de serviços
 e pacotes ficam nele; não contêm a configuração com credenciais.
 
+## Links transacionais e proxy
+
+Configure `app.url` com a origem pública da SPA e do BFF. O proxy do Angular
+encaminha `/api` no desenvolvimento. Em homologação e produção, o ingress
+termina TLS e encaminha host e esquema pela configuração de proxies
+confiáveis. Teste a URL assinada a partir da origem real. A API resolve
+os retornos em caminhos relativos da mesma origem.
+
+Retire das saídas do proxy, ingress, logs e traces a URL completa, a query e
+os cabeçalhos que possam incluir provas transacionais. Use status, tempo e
+identificadores opacos para correlação. Confirme essa configuração no ambiente
+real antes da promoção. O Mailpit local permite verificar o conteúdo das
+mensagens com dados sintéticos. A integração está em
+[jornadas de autenticação](frontend-auth-integration.md).
+
 ## Credenciais opcionais de OAuth
 
 `oauth` aceita entradas para `google`, `facebook` e `x`. Cada entrada contém somente

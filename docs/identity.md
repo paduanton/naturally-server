@@ -32,7 +32,8 @@ erros usam `Cache-Control: no-store`. O contrato legível por ferramentas está 
 | `DELETE sessions/others` | Sessão, CSRF e autenticação recente | 204; encerra outras sessões do mesmo usuário; repetível |
 | `POST password/confirm` | `password`, sessão e CSRF | 204; renova a confirmação, sem renovar a validade absoluta da sessão |
 | `PUT password` | `password`, `password_confirmation`, sessão, CSRF e autenticação recente | 204; troca a senha, invalida tokens de recuperação e todas as sessões do usuário; exige novo login |
-| `GET email/verify/{id}/{hash}` | Sessão do titular; query `expires` e `signature` gerada pelo servidor | 204; verifica o e-mail atual; repetível |
+| `GET email/verify/{id}/{hash}` | Link assinado gerado pelo BFF | 303 para a jornada de navegação ou 204 para o contrato programático de links anteriores |
+| `POST email/verify` | Sessão do titular, CSRF e corpo `{}` | 204 após confirmar a intenção válida guardada na sessão |
 | `POST email/verification-notification` | Sessão e CSRF | 202 vazio; reenvia somente para o próprio e-mail não verificado |
 | `POST password/recovery` | `email` e CSRF; sem sessão autenticada | 202 vazio, independentemente da existência ou elegibilidade da conta |
 | `POST password/reset` | `email`, `token`, `password`, `password_confirmation` e CSRF; sem sessão autenticada | 204; consome prova uma vez, troca senha e revoga sessões; exige novo login |
@@ -91,7 +92,7 @@ campos e mensagens genéricas, sem refletir valores, SQL, senhas ou detalhes int
 Redis limita cadastro a 5/minuto por IP. No login, e-mail e nome de usuário da mesma
 conta compartilham 5 tentativas por minuto por conta e IP, com limite adicional de 30
 tentativas por minuto por IP. A confirmação permite 5 tentativas por minuto por usuário e IP. Reenvio de verificação permite
-6/minuto por usuário e 30/minuto por IP; verificação permite 12/minuto por usuário.
+6/minuto por usuário e 30/minuto por IP. A abertura e a confirmação usam um limite compartilhado de 12/minuto, por usuário autenticado ou IP do visitante.
 Recuperação permite 5/minuto por e-mail/IP e 30/minuto por IP; consumo permite 10/minuto
 por IP. O repositório nativo também impede emitir outro token em menos de 60 segundos.
 As chaves usam HMAC e não
@@ -100,12 +101,20 @@ de proxies confiáveis antes do AKS; não confiar em cabeçalhos encaminhados de
 
 ## Verificação e recuperação
 
-O cadastro envia link absoluto assinado, válido por 60 minutos e vinculado ao usuário e
-ao e-mail atual. O titular precisa estar autenticado; o hash do e-mail não substitui a
-assinatura. A navegação de nível superior a partir de webmail pode abrir essa rota GET
-sem Origin, mantendo validação de host, assinatura e sessão. Requisições de outra origem
-por JavaScript continuam rejeitadas. Recursos que exigirem e-mail verificado devem usar
-a proteção `verified` no servidor; `email_verified` no frontend apenas informa o estado.
+O cadastro envia um link absoluto assinado com validade de até 60 minutos,
+vinculado à conta, ao endereço e à revisão de emissão. A navegação de documento
+pode começar no webmail e guarda a intenção na sessão. O titular confirma pelo
+`POST /api/v1/auth/email/verify` com CSRF. A sessão regenerada no login preserva
+a intenção, e o uso de uma prova expirada ou substituída falha na confirmação.
+O BFF grava a verificação e dispara o evento uma única vez. HEAD e prefetch
+reconhecido deixam o endereço sem alteração. Recursos protegidos usam
+`verified` no servidor. O frontend consulta `/auth/me` para atualizar a interface.
+
+O retorno OAuth usa os mesmos princípios de navegação e negociação. Cancelamento
+reconhecido após consumir o estado, conflitos e falhas seguem para destinos
+fixos da SPA. Clientes programáticos recebem Problem Details nos erros.
+Os caminhos e códigos públicos constam na
+[integração do frontend](frontend-auth-integration.md).
 
 A recuperação atende somente contas ativas com senha local. O framework gera a prova e
 armazena seu hash; ela expira em 30 minutos. Consumo, troca da senha e revogação são uma
@@ -127,12 +136,11 @@ produção ainda precisam de configuração segura e homologação antes do AKS.
 
 ## Limites desta migração
 
-Este contrato cobre credenciais locais, sessões, verificação de e-mail e recuperação HTTP.
-Ainda faltam vincular contas, oferecer login e restauração social e autorizar os
-demais módulos. Também faltam agregar a cobertura de subprocessos e concluir a aceitação do AKS.
-O cadastro cria conta não verificada; `email_verified` informa esse estado e não deve ser
-tratado como autorização para ações que futuramente exigirão verificação. Não há habilitação
-de provedores externos, passkeys ou MFA neste incremento.
+O contrato cobre credenciais locais, sessões, verificação de e-mail, recuperação
+e jornadas sociais. O cadastro cria uma conta com verificação de e-mail pendente.
+A autorização de operações que exigem verificação é aplicada pelo BFF. A
+homologação com provedores externos e AKS permanece pendente. Passkeys e MFA
+permanecem fora deste recorte.
 
 Os testes usam MySQL e Redis reais, CSRF ativo mesmo no ambiente de testes e um segundo
 objeto de aplicação para verificar compartilhamento de sessão. Isso não substitui ensaios
