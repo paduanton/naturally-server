@@ -33,6 +33,7 @@
             <file>tests/Integration/IdentityContractTest.php</file>
             <file>tests/Unit/RecipeContentTest.php</file>
             <file>tests/Unit/RecipeSelectionTest.php</file>
+            <file>tests/Unit/RecipeValuesBoundaryTest.php</file>
         </testsuite>
         <testsuite name="Architecture">
             <file>tests/Architecture/ModuleArchitectureTest.php</file>

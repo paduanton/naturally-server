@@ -118,6 +118,9 @@
             <file>tests/Integration/RecipeIngredientsEndpointTest.php</file>
             <file>tests/Integration/RecipeInstructionsEndpointTest.php</file>
             <file>tests/Integration/RecipeTagsEndpointTest.php</file>
+            <file>tests/Integration/RecipeContractTest.php</file>
+            <file>tests/Integration/RecipeWriteBoundaryTest.php</file>
+            <file>tests/Integration/RecipeConcurrencyTest.php</file>
             <file>tests/Integration/SocialiteProviderTest.php</file>
         </testsuite>
     </testsuites>

@@ -44,6 +44,7 @@
             <file>tests/Integration/PublicAuthorsTest.php</file>
             <file>tests/Unit/RecipeContentTest.php</file>
             <file>tests/Unit/RecipeSelectionTest.php</file>
+            <file>tests/Unit/RecipeValuesBoundaryTest.php</file>
         </testsuite>
         <testsuite name="Architecture">
             <file>tests/Architecture/ModuleArchitectureTest.php</file>
@@ -144,6 +145,9 @@
             <file>tests/Integration/RecipeIngredientsEndpointTest.php</file>
             <file>tests/Integration/RecipeInstructionsEndpointTest.php</file>
             <file>tests/Integration/RecipeTagsEndpointTest.php</file>
+            <file>tests/Integration/RecipeContractTest.php</file>
+            <file>tests/Integration/RecipeWriteBoundaryTest.php</file>
+            <file>tests/Integration/RecipeConcurrencyTest.php</file>
         </testsuite>
     </testsuites>
     <source>
