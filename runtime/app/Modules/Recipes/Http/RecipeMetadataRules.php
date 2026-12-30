@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Recipes\Http;
+
+use App\Modules\Recipes\Application\RecipeOptions;
+use Illuminate\Validation\Rule;
+
+final class RecipeMetadataRules
+{
+    public static function create(): array
+    {
+        return [
+            'recipe' => 'required|array:title,description,cooking_time_seconds,category,meal_type,yields,cost,complexity,youtube_video_url,notes',
+            'recipe.title' => 'required|string|max:255',
+            'recipe.description' => 'required|string|max:65535',
+            'recipe.cooking_time_seconds' => 'required|integer|min:0|max:4294967295',
+            'recipe.category' => ['required', 'string', Rule::in(RecipeOptions::categories())],
+            'recipe.meal_type' => ['required', 'string', Rule::in(RecipeOptions::mealTypes())],
+            'recipe.yields' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999.99'],
+            'recipe.cost' => 'required|integer|between:1,5',
+            'recipe.complexity' => 'required|integer|between:1,5',
+            'recipe.youtube_video_url' => 'nullable|string|max:2048',
+            'recipe.notes' => 'nullable|string|max:65535',
+        ];
+    }
+
+    public static function patch(): array
+    {
+        $rules = self::create();
+        foreach ($rules as $field => $rule) {
+            if ($field !== 'recipe') {
+                $rules[$field] = is_array($rule) ? ['sometimes', ...$rule] : 'sometimes|'.$rule;
+            }
+        }
+
+        return $rules;
+    }
+}

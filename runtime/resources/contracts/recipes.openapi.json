@@ -1,0 +1,1753 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Naturally BFF — Recipes",
+    "version": "1.0.0",
+    "description": "Leituras públicas na origem do BFF. Escritas usam a sessão do navegador, proteção CSRF e autorização pelo proprietário."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/v1/recipes": {
+      "get": {
+        "operationId": "browseRecipes",
+        "description": "Lista receitas públicas por páginas e filtros combináveis. A busca no título é literal.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "-created_at",
+                "created_at",
+                "title",
+                "-title"
+              ],
+              "default": "-created_at"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "diabetic",
+                "low-carb",
+                "heart-healthy",
+                "low-calorie",
+                "low-cholesterol",
+                "low-fat",
+                "weight-loss",
+                "high-fiber",
+                "keto",
+                "gluten-free",
+                "healthy",
+                "vegan",
+                "vegetarian",
+                "fitness",
+                "dairy-free",
+                "healthy-fried",
+                "vegetable",
+                "quick-and-easy",
+                "other"
+              ]
+            }
+          },
+          {
+            "name": "meal_type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "breakfast",
+                "brunch",
+                "dessert",
+                "dinner",
+                "lunch",
+                "other"
+              ]
+            }
+          },
+          {
+            "name": "author_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "format": "int64"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Recipe"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Page"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createRecipe",
+        "description": "Cria uma receita com a autoria da sessão.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Operação concluída.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Caminho da receita criada."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Recipe"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "419": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/recipes/{recipe}": {
+      "get": {
+        "operationId": "readRecipe",
+        "description": "Retorna o detalhe público com ingredientes, instruções e tags ordenados.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "recipe",
+            "in": "path",
+            "required": true,
+            "description": "Identificador decimal positivo, sem zeros à esquerda.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RecipeDetail"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateRecipe",
+        "description": "Atualiza somente os campos informados da receita do proprietário.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "recipe",
+            "in": "path",
+            "required": true,
+            "description": "Identificador decimal positivo, sem zeros à esquerda.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Recipe"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "419": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteRecipe",
+        "description": "Exclui logicamente a receita do proprietário. Envie Content-Type application/json com corpo vazio.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "recipe",
+            "in": "path",
+            "required": true,
+            "description": "Identificador decimal positivo, sem zeros à esquerda.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Exclusão idempotente concluída."
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "419": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/recipes/categories": {
+      "get": {
+        "operationId": "recipeCategories",
+        "description": "Lista as categorias de receitas.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Operação concluída.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "diabetic",
+                          "low-carb",
+                          "heart-healthy",
+                          "low-calorie",
+                          "low-cholesterol",
+                          "low-fat",
+                          "weight-loss",
+                          "high-fiber",
+                          "keto",
+                          "gluten-free",
+                          "healthy",
+                          "vegan",
+                          "vegetarian",
+                          "fitness",
+                          "dairy-free",
+                          "healthy-fried",
+                          "vegetable",
+                          "quick-and-easy",
+                          "other"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/recipes/meal-types": {
+      "get": {
+        "operationId": "recipeMealTypes",
+        "description": "Lista os tipos de refeição.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Operação concluída.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "breakfast",
+                          "brunch",
+                          "dessert",
+                          "dinner",
+                          "lunch",
+                          "other"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/recipes/{recipe}/ingredients": {
+      "get": {
+        "operationId": "readRecipeIngredients",
+        "description": "Lista ingredientes da receita pública.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "recipe",
+            "in": "path",
+            "required": true,
+            "description": "Identificador decimal positivo, sem zeros à esquerda.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Ingredient"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceRecipeIngredients",
+        "description": "Substitui a coleção de ingredientes da receita do proprietário. Uma lista vazia limpa a coleção.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "recipe",
+            "in": "path",
+            "required": true,
+            "description": "Identificador decimal positivo, sem zeros à esquerda.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceIngredients"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Ingredient"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "419": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/recipes/{recipe}/instructions": {
+      "get": {
+        "operationId": "readRecipeInstructions",
+        "description": "Lista instruções da receita pública.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "recipe",
+            "in": "path",
+            "required": true,
+            "description": "Identificador decimal positivo, sem zeros à esquerda.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Instruction"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceRecipeInstructions",
+        "description": "Substitui a coleção de instruções da receita do proprietário. Uma lista vazia limpa a coleção.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "recipe",
+            "in": "path",
+            "required": true,
+            "description": "Identificador decimal positivo, sem zeros à esquerda.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceInstructions"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Instruction"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "419": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/api/v1/recipes/{recipe}/tags": {
+      "get": {
+        "operationId": "readRecipeTags",
+        "description": "Lista tags da receita pública.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "recipe",
+            "in": "path",
+            "required": true,
+            "description": "Identificador decimal positivo, sem zeros à esquerda.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operação concluída.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceRecipeTags",
+        "description": "Substitui a coleção de tags da receita do proprietário. Uma lista vazia limpa a coleção.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "recipe",
+            "in": "path",
+            "required": true,
+            "description": "Identificador decimal positivo, sem zeros à esquerda.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceTags"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação concluída.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "415": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "419": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "naturally_session"
+      },
+      "csrfToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-XSRF-TOKEN"
+      }
+    },
+    "schemas": {
+      "Author": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "username"
+        ]
+      },
+      "Recipe": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "author": {
+            "$ref": "#/components/schemas/Author"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65535,
+            "description": "Até 65.535 bytes em UTF-8."
+          },
+          "cooking_time_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "diabetic",
+              "low-carb",
+              "heart-healthy",
+              "low-calorie",
+              "low-cholesterol",
+              "low-fat",
+              "weight-loss",
+              "high-fiber",
+              "keto",
+              "gluten-free",
+              "healthy",
+              "vegan",
+              "vegetarian",
+              "fitness",
+              "dairy-free",
+              "healthy-fried",
+              "vegetable",
+              "quick-and-easy",
+              "other"
+            ]
+          },
+          "meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "brunch",
+              "dessert",
+              "dinner",
+              "lunch",
+              "other"
+            ]
+          },
+          "yields": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]{2}$"
+          },
+          "cost": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "complexity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "youtube_video_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "format": "uri",
+                "description": "URL HTTPS de YouTube. Limite de 2.048 bytes."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 65535,
+                "description": "Até 65.535 bytes em UTF-8."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "title",
+          "description",
+          "cooking_time_seconds",
+          "category",
+          "meal_type",
+          "yields",
+          "cost",
+          "complexity",
+          "youtube_video_url",
+          "notes",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "RecipeDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int64"
+          },
+          "author": {
+            "$ref": "#/components/schemas/Author"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65535,
+            "description": "Até 65.535 bytes em UTF-8."
+          },
+          "cooking_time_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "diabetic",
+              "low-carb",
+              "heart-healthy",
+              "low-calorie",
+              "low-cholesterol",
+              "low-fat",
+              "weight-loss",
+              "high-fiber",
+              "keto",
+              "gluten-free",
+              "healthy",
+              "vegan",
+              "vegetarian",
+              "fitness",
+              "dairy-free",
+              "healthy-fried",
+              "vegetable",
+              "quick-and-easy",
+              "other"
+            ]
+          },
+          "meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "brunch",
+              "dessert",
+              "dinner",
+              "lunch",
+              "other"
+            ]
+          },
+          "yields": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]{2}$"
+          },
+          "cost": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "complexity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "youtube_video_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "format": "uri",
+                "description": "URL HTTPS de YouTube. Limite de 2.048 bytes."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 65535,
+                "description": "Até 65.535 bytes em UTF-8."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ingredient"
+            }
+          },
+          "instructions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Instruction"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "title",
+          "description",
+          "cooking_time_seconds",
+          "category",
+          "meal_type",
+          "yields",
+          "cost",
+          "complexity",
+          "youtube_video_url",
+          "notes",
+          "created_at",
+          "updated_at",
+          "ingredients",
+          "instructions",
+          "tags"
+        ]
+      },
+      "RecipeCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65535,
+            "description": "Até 65.535 bytes em UTF-8."
+          },
+          "cooking_time_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "diabetic",
+              "low-carb",
+              "heart-healthy",
+              "low-calorie",
+              "low-cholesterol",
+              "low-fat",
+              "weight-loss",
+              "high-fiber",
+              "keto",
+              "gluten-free",
+              "healthy",
+              "vegan",
+              "vegetarian",
+              "fitness",
+              "dairy-free",
+              "healthy-fried",
+              "vegetable",
+              "quick-and-easy",
+              "other"
+            ]
+          },
+          "meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "brunch",
+              "dessert",
+              "dinner",
+              "lunch",
+              "other"
+            ]
+          },
+          "yields": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!0(?:\\.0{1,2})?$)(?:0|[1-9][0-9]{0,5})(?:\\.[0-9]{1,2})?$"
+              },
+              {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 999999.99,
+                "multipleOf": 0.01
+              }
+            ]
+          },
+          "cost": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "complexity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "youtube_video_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "format": "uri",
+                "description": "URL HTTPS de YouTube. Limite de 2.048 bytes."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 65535,
+                "description": "Até 65.535 bytes em UTF-8."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "cooking_time_seconds",
+          "category",
+          "meal_type",
+          "yields",
+          "cost",
+          "complexity"
+        ]
+      },
+      "RecipePatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65535,
+            "description": "Até 65.535 bytes em UTF-8."
+          },
+          "cooking_time_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "diabetic",
+              "low-carb",
+              "heart-healthy",
+              "low-calorie",
+              "low-cholesterol",
+              "low-fat",
+              "weight-loss",
+              "high-fiber",
+              "keto",
+              "gluten-free",
+              "healthy",
+              "vegan",
+              "vegetarian",
+              "fitness",
+              "dairy-free",
+              "healthy-fried",
+              "vegetable",
+              "quick-and-easy",
+              "other"
+            ]
+          },
+          "meal_type": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "brunch",
+              "dessert",
+              "dinner",
+              "lunch",
+              "other"
+            ]
+          },
+          "yields": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!0(?:\\.0{1,2})?$)(?:0|[1-9][0-9]{0,5})(?:\\.[0-9]{1,2})?$"
+              },
+              {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 999999.99,
+                "multipleOf": 0.01
+              }
+            ]
+          },
+          "cost": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "complexity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "youtube_video_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "format": "uri",
+                "description": "URL HTTPS de YouTube. Limite de 2.048 bytes."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 65535,
+                "description": "Até 65.535 bytes em UTF-8."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "minProperties": 1
+      },
+      "Ingredient": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "position": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "measure": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65535,
+            "description": "Até 65.535 bytes em UTF-8."
+          }
+        },
+        "required": [
+          "position",
+          "measure",
+          "description"
+        ]
+      },
+      "Instruction": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "position": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65535,
+            "description": "Até 65.535 bytes em UTF-8."
+          }
+        },
+        "required": [
+          "position",
+          "description"
+        ]
+      },
+      "ReplaceIngredients": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ingredients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "measure": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65535,
+                  "description": "Até 65.535 bytes em UTF-8."
+                }
+              },
+              "required": [
+                "measure",
+                "description"
+              ]
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "ingredients"
+        ]
+      },
+      "ReplaceInstructions": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "instructions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65535,
+                  "description": "Até 65.535 bytes em UTF-8."
+                }
+              },
+              "required": [
+                "description"
+              ]
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "instructions"
+        ]
+      },
+      "ReplaceTags": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "tags"
+        ]
+      },
+      "Page": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "per_page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "has_more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "page",
+          "per_page",
+          "has_more"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "code": {
+            "type": "string"
+          },
+          "correlation_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "correlation_id"
+        ]
+      }
+    },
+    "responses": {
+      "Problem": {
+        "description": "Problem Details com dados de entrada omitidos.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Problem Details com dados de entrada omitidos.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Segundos até a próxima tentativa."
+          }
+        }
+      }
+    }
+  }
+}
